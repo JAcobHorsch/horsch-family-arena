@@ -103,11 +103,30 @@ window.Rig = (() => {
     return last[col];
   }
 
+  // OVERLAP / FOLLOW-THROUGH. The single biggest tell between cheap animation
+  // and expensive animation is that a body does not move as one rigid unit:
+  // extremities lag their parent, then overshoot and settle when it stops.
+  // Every joint here trails its driver with a damped spring, so all 21 clips
+  // gain arcs and follow-through without a single new keyframe.
+  const OVERLAP = {
+    foreArmF: { from: 'upperArmF', lag: 0.42, k: 150, d: 15 },
+    foreArmB: { from: 'upperArmB', lag: 0.42, k: 150, d: 15 },
+    shinF: { from: 'thighF', lag: 0.3, k: 190, d: 17 },
+    shinB: { from: 'thighB', lag: 0.3, k: 190, d: 17 },
+    footF: { from: 'shinF', lag: 0.26, k: 210, d: 19 },
+    footB: { from: 'shinB', lag: 0.26, k: 210, d: 19 },
+    neck: { from: 'spine', lag: 0.36, k: 120, d: 13 },
+    head: { from: 'neck', lag: 0.30, k: 130, d: 13 },
+  };
+  const OVERLAP_KEYS = Object.keys(OVERLAP);
+
   function newPlayer() {
     const pose = {};
+    const drive = {}, off = {}, vel = {};
     for (const j of JOINTS) pose[j] = BASE_POSE[j];
+    for (const j of OVERLAP_KEYS) { drive[j] = BASE_POSE[OVERLAP[j].from]; off[j] = 0; vel[j] = 0; }
     return {
-      pose, rootDx: 0, rootDy: 0,
+      pose, drive, off, vel, rootDx: 0, rootDy: 0, footDrop: 43, grounded: true,
       cur: null, curT: 0, curSpeed: 1, curLoop: false,
       prev: null, prevT: 0, blend: 0, blendT: 0,
       talk: null, talkT: 0, talkAmt: 0,
@@ -168,6 +187,27 @@ window.Rig = (() => {
     } else {
       rp.talkAmt = Math.max(0, rp.talkAmt - dt * 5);
     }
+    rp.dt = dt;
+  }
+
+  // integrate the trailing springs against how fast each driver joint moved
+  function overlap(rp, p, dt) {
+    if (!(dt > 0)) return;
+    const step = dt > 0.05 ? 0.05 : dt; // stay stable if a frame hitches
+    for (let i = 0; i < OVERLAP_KEYS.length; i++) {
+      const j = OVERLAP_KEYS[i], o = OVERLAP[j];
+      const dv = p[o.from];
+      const driverVel = (dv - rp.drive[j]) / step;
+      rp.drive[j] = dv;
+      // target lags behind by a share of the driver's angular velocity
+      const target = -o.lag * driverVel * 0.06;
+      const a = (target - rp.off[j]) * o.k - rp.vel[j] * o.d;
+      rp.vel[j] += a * step;
+      rp.off[j] += rp.vel[j] * step;
+      if (rp.off[j] > 0.5) { rp.off[j] = 0.5; rp.vel[j] = 0; }
+      else if (rp.off[j] < -0.5) { rp.off[j] = -0.5; rp.vel[j] = 0; }
+      p[j] += rp.off[j];
+    }
   }
 
   function samplePose(clip, t, out, mix) {
@@ -215,6 +255,10 @@ window.Rig = (() => {
       }
     }
     if (rp.talk && rp.talkAmt > 0) samplePose(rp.talk, rp.talkT, p, rp.talkAmt * 0.85);
+
+    // extremities arrive late and settle — applied before planting so the
+    // trailing foot angles still resolve against the floor
+    overlap(rp, p, rp.dt || 0);
 
     // FOOT PLANTING. Authored leg keys can't keep a foot exactly on the floor
     // across a whole cycle, and small errors read as moon-walking or sinking.
