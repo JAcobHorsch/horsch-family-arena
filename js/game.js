@@ -4002,7 +4002,12 @@ const Game = (() => {
     // class from the gameplay sprites, which is the entire point
     if (a.rp && window.CINE_CAST && CINE_CAST[a.cine]) {
       const pose = Rig.sample(a.rp);
-      Rig.fk(pose, a.x + a.rp.rootDx * a.scale * a.facing, a.y - 43 * a.scale + a.rp.rootDy * a.scale, a.facing, a.scale, rigJ);
+      // grounded clips place the pelvis so the lowest foot meets the floor;
+      // airborne ones keep their authored root motion
+      const pelvisY = a.rp.grounded
+        ? a.y - a.rp.footDrop * a.scale
+        : a.y - 43 * a.scale + a.rp.rootDy * a.scale;
+      Rig.fk(pose, a.x + a.rp.rootDx * a.scale * a.facing, pelvisY, a.facing, a.scale, rigJ);
       rigC.facing = a.facing; rigC.scale = a.scale;
       rigC.expr = a.pose === 'hurt' ? 'hurt' : (a.expr || 'neutral');
       rigC.talk = a.talking || 0;

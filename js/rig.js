@@ -65,6 +65,7 @@ window.Rig = (() => {
   const CLIPS = {}; // filled by rig-clips.js
 
   function registerClip(name, clip) {
+    clip.name = name;
     // pre-sort tracks once so sampling is a forward scan
     for (const j in clip.tracks) clip.tracks[j].sort((a, b) => a[0] - b[0]);
     if (clip.root) clip.root.sort((a, b) => a[0] - b[0]);
@@ -84,6 +85,8 @@ window.Rig = (() => {
     }
     return last[1];
   }
+
+  const scratchA = {}; // reused crossfade buffer — never allocated per frame
 
   // root tracks are [t, dx, dy] triples; col picks dx (1) or dy (2)
   function sampleRoot(keys, t, col) {
@@ -148,7 +151,16 @@ window.Rig = (() => {
         else if (rp.curT > rp.cur.dur) rp.curT = rp.cur.dur;
       }
     }
-    if (rp.blendT < rp.blend) rp.blendT = Math.min(rp.blend, rp.blendT + dt);
+    if (rp.blendT < rp.blend) {
+      rp.blendT = Math.min(rp.blend, rp.blendT + dt);
+      // the outgoing clip keeps running through the crossfade, so a walk
+      // being blended out keeps striding instead of freezing mid-step
+      if (rp.prev) {
+        rp.prevT += dt;
+        if (rp.prev.loop) rp.prevT %= rp.prev.dur;
+        else if (rp.prevT > rp.prev.dur) rp.prevT = rp.prev.dur;
+      }
+    }
     if (rp.talk) {
       rp.talkT += dt;
       rp.talkAmt = Math.min(1, rp.talkAmt + dt * 6);
@@ -175,19 +187,59 @@ window.Rig = (() => {
     rp.rootDx = 0; rp.rootDy = Math.sin(rp.breathe * 1.9) * 0.35;
 
     const bl = rp.blend > 0 ? Math.min(1, rp.blendT / rp.blend) : 1;
-    if (rp.prev && bl < 1) samplePose(rp.prev, rp.prevT, p, 1);
-    if (rp.cur) {
-      samplePose(rp.cur, rp.curT, p, bl);
+    if (rp.prev && bl < 1) {
+      // A true crossfade: build BOTH poses from the same base and lerp every
+      // joint. Layering prev underneath instead left joints the incoming clip
+      // doesn't animate stuck on the outgoing pose, then popping to base the
+      // frame the blend completed.
+      for (const j of JOINTS) scratchA[j] = p[j];
+      samplePose(rp.prev, rp.prevT, scratchA, 1);
+      samplePose(rp.cur, rp.curT, p, 1);
+      for (const j of JOINTS) p[j] = scratchA[j] + (p[j] - scratchA[j]) * bl;
+      if (rp.prev.root) {
+        rp.rootDx += sampleRoot(rp.prev.root, rp.prevT, 1) * (1 - bl);
+        rp.rootDy += sampleRoot(rp.prev.root, rp.prevT, 2) * (1 - bl);
+      }
       if (rp.cur.root) {
-        // index the root keys directly — the old .map() built two throwaway
-        // arrays per actor per frame
         rp.rootDx += sampleRoot(rp.cur.root, rp.curT, 1) * bl;
         rp.rootDy += sampleRoot(rp.cur.root, rp.curT, 2) * bl;
       }
+    } else if (rp.cur) {
+      if (rp.prev) rp.prev = null; // blend finished; stop paying for it
+      samplePose(rp.cur, rp.curT, p, 1);
+      if (rp.cur.root) {
+        // index the root keys directly — the old .map() built two throwaway
+        // arrays per actor per frame
+        rp.rootDx += sampleRoot(rp.cur.root, rp.curT, 1);
+        rp.rootDy += sampleRoot(rp.cur.root, rp.curT, 2);
+      }
     }
     if (rp.talk && rp.talkAmt > 0) samplePose(rp.talk, rp.talkT, p, rp.talkAmt * 0.85);
+
+    // FOOT PLANTING. Authored leg keys can't keep a foot exactly on the floor
+    // across a whole cycle, and small errors read as moon-walking or sinking.
+    // Measure the lowest foot and hand the caller the pelvis height that puts
+    // it on the ground; gait bob then emerges from leg extension, as it should.
+    rp.footDrop = lowestFoot(p);
+    rp.grounded = !(rp.cur && AIRBORNE[rp.cur.name]);
     return p;
   }
+
+  // pelvis-to-lowest-foot distance for a pose, in rig units
+  function lowestFoot(p) {
+    let drop = 0;
+    for (const side of ['F', 'B']) {
+      const t = p['thigh' + side], k = p['shin' + side], f = p['foot' + side];
+      const ankle = Math.cos(t) * BONES.thighF + Math.cos(t + k) * BONES.shinF;
+      const toe = ankle + Math.cos(t + k + f) * BONES.footF;
+      if (ankle > drop) drop = ankle;
+      if (toe > drop) drop = toe;
+    }
+    return drop;
+  }
+
+  // clips whose feet legitimately leave the floor
+  const AIRBORNE = { thrown: 1, struggle: 1, 'land-crumple': 1 };
 
   // Forward kinematics: joint world positions for a sampled pose.
   // out receives {pelvis, chest, headBase, crown, shoulder, elbowF/B, wristF/B,
