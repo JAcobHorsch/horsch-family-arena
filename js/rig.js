@@ -85,6 +85,21 @@ window.Rig = (() => {
     return last[1];
   }
 
+  // root tracks are [t, dx, dy] triples; col picks dx (1) or dy (2)
+  function sampleRoot(keys, t, col) {
+    if (t <= keys[0][0]) return keys[0][col];
+    const last = keys[keys.length - 1];
+    if (t >= last[0]) return last[col];
+    for (let i = 1; i < keys.length; i++) {
+      if (t <= keys[i][0]) {
+        const a = keys[i - 1], b = keys[i];
+        const u = (t - a[0]) / (b[0] - a[0] || 1e-6);
+        return a[col] + (b[col] - a[col]) * EASE.io(u);
+      }
+    }
+    return last[col];
+  }
+
   function newPlayer() {
     const pose = {};
     for (const j of JOINTS) pose[j] = BASE_POSE[j];
@@ -101,8 +116,17 @@ window.Rig = (() => {
     const clip = CLIPS[name];
     if (!clip) return false;
     opt = opt || {};
-    if (opt.channel === 'talk') { rp.talk = clip; rp.talkT = 0; return true; }
-    if (rp.cur === clip && (opt.loop == null ? clip.loop : opt.loop)) return true;
+    if (opt.channel === 'talk') {
+      // per-frame drivers re-issue the same talk clip every frame while a line
+      // types; restarting it there froze every gesture on its first keyframe
+      if (rp.talk === clip && !opt.restart) return true;
+      rp.talk = clip; rp.talkT = 0;
+      return true;
+    }
+    // Holding a pose re-issues play() every frame. Restarting on the same clip
+    // pinned one-shots (throw, punch-tell, land-crumple) at t≈0 forever — the
+    // statue bug the rig exists to kill. Same clip = let it keep playing.
+    if (rp.cur === clip && !opt.restart) return true;
     rp.prev = rp.cur; rp.prevT = rp.curT;
     rp.cur = clip; rp.curT = 0;
     rp.curSpeed = opt.speed || 1;
@@ -155,8 +179,10 @@ window.Rig = (() => {
     if (rp.cur) {
       samplePose(rp.cur, rp.curT, p, bl);
       if (rp.cur.root) {
-        rp.rootDx += sampleTrack(rp.cur.root.map(k => [k[0], k[1]]), rp.curT) * bl;
-        rp.rootDy += sampleTrack(rp.cur.root.map(k => [k[0], k[2]]), rp.curT) * bl;
+        // index the root keys directly — the old .map() built two throwaway
+        // arrays per actor per frame
+        rp.rootDx += sampleRoot(rp.cur.root, rp.curT, 1) * bl;
+        rp.rootDy += sampleRoot(rp.cur.root, rp.curT, 2) * bl;
       }
     }
     if (rp.talk && rp.talkAmt > 0) samplePose(rp.talk, rp.talkT, p, rp.talkAmt * 0.85);

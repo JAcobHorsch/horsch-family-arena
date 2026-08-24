@@ -108,7 +108,7 @@
     lights: [DUSK_SUN],
     actors: {
       sonya: { char: 'sonya', x: 330, y: GY, facing: 1 },
-      rv: { char: 'jrv', boss: true, x: 1500, y: GY, facing: -1 },
+      rv: { char: 'jrv', voice: 'jr', boss: true, x: 1500, y: GY, facing: -1 },
     },
     steps: [
       { shot: { size: 'med', on: 'sonya', warm: '#c98a4a', push: 0.05, focus: 0.35 } },
@@ -261,8 +261,8 @@
     lights: [BULB],
     actors: {
       sonya: { char: 'sonya', x: 320, y: GY, facing: 1 },
-      mom: { char: 'collettecalm', boss: true, x: 640, y: GY, facing: -1 },
-      ghast: { char: 'collette', boss: true, x: 150, y: GY, facing: 1, hide: true },
+      mom: { char: 'collettecalm', voice: 'collette', boss: true, x: 640, y: GY, facing: -1 },
+      ghast: { char: 'collette', cine: 'colletteghast', voice: 'colletteghast', boss: true, x: 150, y: GY, facing: 1, hide: true },
     },
     steps: [
       { shot: { size: 'wide', on: 'sonya', x: 160, warm: '#3a2a20', sway: 0.2, push: 0.04 } },
@@ -363,7 +363,7 @@
     lights: [{ x: 875, y: 142, color: '#ffd9a0', rim: 0.75, shadow: 'rgba(4,4,12,0.55)', flat: 0.3 }],
     actors: {
       sonya: { char: 'sonya', x: 330, y: GY, facing: 1 },
-      ghast: { char: 'collette', boss: true, x: 620, y: GY, facing: -1, pose: 'hurt' },
+      ghast: { char: 'collette', cine: 'colletteghast', voice: 'colletteghast', boss: true, x: 620, y: GY, facing: -1, pose: 'hurt' },
     },
     steps: [
       { shot: { size: 'med', on: 'sonya', warm: '#241c30', push: 0.05, focus: 0.35 } },

@@ -100,6 +100,9 @@ const Cut = (() => {
       const a = sc.actors[k];
       actors[k] = {
         char: a.char, boss: !!a.boss, x: a.x || 0, y: a.y == null ? 468 : a.y,
+        // an actor's roster key, its body key and its DIALOGUE name can all
+        // differ (the ghast speaks as 'colletteghast' from roster key 'ghast')
+        cine: a.cine || a.char, voice: a.voice || a.char, expr: 'neutral', talking: 0,
         facing: a.facing == null ? 1 : a.facing, pose: a.pose || null, ext: a.ext || 0,
         scale: a.scale || 1, hide: !!a.hide, hurt: false, t: Math.random() * 6,
         mvx: 0, mvy: 0, mvt: 0, mvd: 0, fromX: 0, fromY: 0, arc: 0,
@@ -155,7 +158,7 @@ const Cut = (() => {
         if (s.set.hurt != null) a.hurt = !!s.set.hurt;
         if (s.set.hide != null) a.hide = !!s.set.hide;
         if (s.set.rot != null) { a.rot = s.set.rot; a.spin = 0; }
-        if (s.set.attach === false) a.attach = null;
+        if (s.set.attach === false) { const gr = a.attach && actors[a.attach.to]; if (gr) gr.holding = null; a.attach = null; }
       }
     } else if (s.pose) {
       const a = actors[s.pose.who];
@@ -172,6 +175,7 @@ const Cut = (() => {
         a.sfxStep = !!s.move.sfxStep;
         a.fromRot = a.rot;
         a.spin = s.move.spin || 0;
+        if (a.attach) { const gr = actors[a.attach.to]; if (gr) gr.holding = null; }
         a.attach = null; // being thrown or walking away breaks any hold
         if (s.move.facing != null) a.facing = s.move.facing;
         if (s.move.pose !== undefined) a.pose = s.move.pose;
@@ -192,6 +196,7 @@ const Cut = (() => {
         };
         v.pose = 'hurt';
         v.facing = -g2.facing;
+        g2.holding = s.grab.victim; // so the grabber plays the hoist, not idle
       }
     } else if (s.shot) {
       // a hard cut: framing, subject and grade all change on the same frame
@@ -328,6 +333,11 @@ const Cut = (() => {
 
   let camFollow = null; // {who, lead, lag, zoom} — live tracking shot
   const RIG_GAIT = { walk: 'walk', sneak: 'sneak', stomp: 'stomp', run: 'run' };
+  // scene pose verbs -> acted clips (unmapped verbs fell through to idle)
+  const RIG_POSE = {
+    windup: 'punch-tell', strike: 'throw', punch: 'punch-tell', cross: 'punch-tell',
+    kick: 'throw', crouch: 'cower', point: 'point', flinch: 'flinch', shrug: 'shrug', reach: 'reach',
+  };
   const TALK_STYLE = { rage: 'talk-angry', angry: 'talk-angry', determined: 'talk-big', smug: 'talk-calm', scared: 'talk-calm' };
 
   // parallel tracks: {par: [[...steps], [...steps]]} runs each track's cursor
@@ -368,7 +378,7 @@ const Cut = (() => {
       a.t += dt;
       a.gaitOn = false;
       // film actors: lazily attach a rig player when a cinematic body exists
-      if (!a.rp && window.Rig && window.CINE_CAST && CINE_CAST[a.char]) a.rp = Rig.newPlayer();
+      if (!a.rp && window.Rig && window.CINE_CAST && CINE_CAST[a.cine]) a.rp = Rig.newPlayer();
       if (a.mvt < a.mvd) {
         const px = a.x;
         a.mvt = Math.min(a.mvd, a.mvt + dt);
@@ -415,24 +425,26 @@ const Cut = (() => {
         if (!a.rp) continue;
         let phase = null;
         if (a.attach) Rig.play(a.rp, 'struggle', { blend: 0.12 });
+        else if (a.holding) Rig.play(a.rp, 'grab-lift', { blend: 0.12 }); // the grabber acts too
         else if (a.spin && a.mvt < a.mvd) Rig.play(a.rp, 'thrown', { blend: 0.1 });
         else if (a.gaitOn) {
           Rig.play(a.rp, RIG_GAIT[a.gait] || 'walk', { blend: 0.2 });
           phase = (a.gaitCyc / (Math.PI * 2)) % 1;
-        } else if (a.pose === 'windup') Rig.play(a.rp, 'punch-tell', { blend: 0.12, speed: 0.55 });
-        else if (a.pose === 'strike') Rig.play(a.rp, 'throw', { blend: 0.1 });
-        else if (a.pose === 'hurt') Rig.play(a.rp, a.rot ? 'land-crumple' : 'cower', { blend: 0.15 });
-        else if (a.pose === 'crouch') Rig.play(a.rp, 'cower', { blend: 0.2 });
+        } else if (RIG_POSE[a.pose]) {
+          Rig.play(a.rp, RIG_POSE[a.pose], { blend: 0.12, speed: a.pose === 'windup' ? 0.55 : 1 });
+        } else if (a.pose === 'hurt') Rig.play(a.rp, a.rot ? 'land-crumple' : 'cower', { blend: 0.15 });
         else Rig.play(a.rp, 'idle', { blend: 0.3 });
-        // the speaker gestures with their line
-        if (bubble && bubble.who === k.replace(/ghast$/, '') || (bubble && bubble.who === a.char)) {
+        // the speaker gestures and emotes with their line
+        const speaking = bubble && (bubble.who === k || bubble.who === a.voice);
+        if (speaking) {
+          if (bubble.expr) a.expr = bubble.expr;
           if (bubble.shown < bubble.text.length) {
             Rig.play(a.rp, TALK_STYLE[bubble.expr] || 'talk-calm', { channel: 'talk' });
-            a.talking = Math.min(1, (a.talking || 0) + dt * 8);
-          } else a.talking = Math.max(0, (a.talking || 0) - dt * 5);
-        } else if (a.talking) {
+            a.talking = Math.min(1, a.talking + dt * 8);
+          } else a.talking = Math.max(0, a.talking - dt * 5);
+        } else if (a.talking > 0) {
           a.talking = Math.max(0, a.talking - dt * 5);
-          if (!a.talking) Rig.stopTalk(a.rp);
+          if (a.talking <= 0) Rig.stopTalk(a.rp);
         }
         Rig.tick(a.rp, dt, phase);
       }
