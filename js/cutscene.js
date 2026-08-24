@@ -219,6 +219,9 @@ const Cut = (() => {
       shot.sway = sh.sway || 0;
       shot.dutch = sh.dutch || 0;
       shot.focus = sh.focus || 0;
+      // a shot's authored emotion belongs to the ACTOR now that we cut to real
+      // animated bodies instead of covering the scene with a floating bust
+      if (sh.expr && actors[shot.on]) actors[shot.on].expr = sh.expr;
       if (sh.cut) trans = { kind: sh.cut, t: 0, dur: sh.cut === 'fade' ? 0.55 : sh.cut === 'iris' ? 0.7 : 0.24, dir: sh.cutDir || 1 };
       // Always frame the world camera on the subject — a close-up draws over
       // the scene, so if its face is missing the shot beneath must still be
@@ -227,6 +230,16 @@ const Cut = (() => {
       const wz = shot.kind === 'face' ? SHOT_ZOOM.med : base;
       cam.fromX = cam.x;
       cam.toX = sh.x != null ? sh.x : (a ? a.x - viewW / (2 * wz) : cam.x);
+      // SAFE FRAMING: an authored x is a composition hint, not a licence to
+      // lose the subject. Keep the framed actor inside the middle of frame —
+      // tighter shots demand tighter centring.
+      if (a) {
+        const vw2 = viewW / wz;
+        const inset = wz >= 1.7 ? 0.34 : wz >= 1.4 ? 0.28 : 0.2;
+        const lo = a.x - vw2 * (1 - inset), hi = a.x - vw2 * inset;
+        if (cam.toX < lo) cam.toX = lo;
+        else if (cam.toX > hi) cam.toX = hi;
+      }
       cam.fromZ = cam.zoom; cam.toZ = wz;
       cam.dur = sh.ease || 0; // 0 = instant cut
       cam.t = 0;
@@ -297,8 +310,8 @@ const Cut = (() => {
       fx.push({
         kind: 'doorpanel', x: (dx0 + dx1) / 2, y: (dy + gy2) / 2,
         w: dx1 - dx0, h: gy2 - dy,
-        vx: s.vx == null ? -320 : s.vx, vy: -140, spin: -3.4,
-        rot: 0, t: 0, dur: 1.15,
+        vx: s.vx == null ? -640 : s.vx, vy: -210, spin: -6.2,
+        rot: 0, t: 0, dur: 0.85,
       });
     }
   }
@@ -561,9 +574,13 @@ const Cut = (() => {
   function skip() { if (sc) { for (const k in actors) actors[k].hide = true; finish(); } }
 
   // ---- rendering: world space ----
-  function drawWorld(g) {
+  const BACK_FX = { doorglow: 1, doorpanel: 1, dust: 1 };
+  function drawWorldBack(g) { drawFxLayer(g, true); }
+  function drawWorld(g) { drawFxLayer(g, false); }
+  function drawFxLayer(g, back) {
     if (!sc) return;
     for (const f of fx) {
+      if (!!BACK_FX[f.kind] !== back) continue;
       if (f.kind === 'knife') {
         g.save();
         g.translate(f.x, f.y);
@@ -947,7 +964,7 @@ const Cut = (() => {
   }
 
   return {
-    play, update, tap, skip, drawWorld, drawBubble, drawUI, hitSkip, drawCloseup,
+    play, update, tap, skip, drawWorld, drawWorldBack, drawBubble, drawUI, hitSkip, drawCloseup,
     get shotKind() { return shot.kind; },
     get dbg() { return { idx: idx, step: sc ? JSON.stringify(sc.steps[idx]) : null, bubble: bubble && { who: bubble.who, shown: bubble.shown, len: bubble.text.length, hold: +bubble.hold.toFixed(2), dur: bubble.dur } }; },
     get active() { return !!sc; },

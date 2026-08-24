@@ -4254,7 +4254,7 @@ const Game = (() => {
     lctx.setTransform(k, 0, 0, k, 0, 0);
     lctx.translate(ctxX + ox, ctxY + oy);
     drawBackground();
-    if (mode === 'cutscene') drawCutActors();
+    if (mode === 'cutscene') { Cut.drawWorldBack(lctx); drawCutActors(); }
     if (mode !== 'idle' && mode !== 'cutscene') drawEntities();
     if (mode !== 'idle' && plan && plan.event === 'fog' && player) {
       const fg = lctx.createRadialGradient(player.x, player.y - 50, 240, player.x, player.y - 50, 430);
