@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horsch Family World</title>
+<meta name="claude:search" content="A playable 3D cartoon action game that runs in the browser on a phone or computer. The player explores a childhood home, its yard and the street outside, fights plush monsters with a plunger, spikes a volleyball, bounces on a trampoline and collects coins. Third-person, comic-ink look, like a small open-world adventure.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a12">
+<link rel="stylesheet" href="world.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" class="off">
+  <div id="me">
+    <canvas id="myFace" width="112" height="112"></canvas>
+    <div class="bars">
+      <b>Jacob</b>
+      <div class="bar hp"><i id="hp"></i></div>
+      <div class="bar en"><i id="en"></i></div>
+    </div>
+  </div>
+  <div id="quest"><b id="qTitle"></b><span id="qText"></span></div>
+  <div id="purse"><i></i><b id="coins">0</b></div>
+  <button id="mute" aria-label="Sound on or off">Sound on</button>
+  <div id="arrow"></div>
+  <div id="stick"><i></i></div>
+  <div id="pad">
+    <button id="bTalk" class="off">Talk</button>
+    <button id="bSpike"><span>Spike</span></button>
+    <button id="bJump"><span>Jump</span></button>
+    <button id="bHit"><span>Whack</span></button>
+  </div>
+</div>
+<div id="pops"></div>
+<div id="flash"></div>
+<div id="banner"></div>
+
+<div id="talk" class="off">
+  <canvas id="face" width="180" height="180"></canvas>
+  <div><b id="who"></b><p id="line"></p></div>
+  <em>Tap to continue</em>
+</div>
+
+<div id="title">
+  <h1>Horsch Family<span>World</span></h1>
+  <button id="play" disabled>Loading</button>
+  <p class="touch">Left thumb moves. Drag the right side to look around.</p>
+  <p class="keys">WASD to move, mouse drag to look, Space to jump, J or click to whack, K to spike, E to talk</p>
+  <a id="back" href="../index.html">Back to the arena</a>
+</div>
+
+<script src="../js/audio.js"></script>
+<script src="../js/music.js"></script>
+<script src="../js/faces.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
