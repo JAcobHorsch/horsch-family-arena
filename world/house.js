@@ -238,7 +238,9 @@ function waveCheck() {
   refreshQuest();
   if (pets.some(e => e.quest)) return;
   if (Q.stage === 1) setTimeout(() => say(TALKS.house, () => { banner('The living room'); startWave(2, ROOMS, 'house', [5.6, -1.6]); }), 900);
-  if (Q.stage === 2) { Q.stage = 3; banner('House cleared'); Sfx.victory(); MUSIC.play('suburb-day'); refreshQuest(); }
+  if (Q.stage === 2) {
+    try { const s = JSON.parse(localStorage.getItem('horsch-world') || '{}'); s.jacob = 3; localStorage.setItem('horsch-world', JSON.stringify(s)); } catch (e) { /* private mode: play on without saving */ }
+    Q.stage = 3; banner('House cleared'); Sfx.victory(); MUSIC.play('suburb-day'); refreshQuest(); }
 }
 
 let bannerT;

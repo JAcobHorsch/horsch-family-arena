@@ -64,7 +64,7 @@ export class Mold {
 }
 
 // A joint: a group that carries one inked, toon-shaded mesh.
-function joint(parent, x, y, z, geo) {
+export function joint(parent, x, y, z, geo) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   if (geo) {
@@ -77,22 +77,38 @@ function joint(parent, x, y, z, geo) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const aim = (x, y, z) => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(x, y, z).normalize());
+export const aim = (x, y, z) => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(x, y, z).normalize());
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
 
 /* ------------------------------ people ------------------------------ */
 
-const LOOKS = {
-  jacob: {
-    skin: '#e6ae80', stub: '#c4946c', hair: '#1c4928', hairLt: '#2f6b40', style: 'spiky',
-    shirt: '#4ae86a', shirtDk: '#3ca759', pants: '#2c4a5e', boot: '#6b4226', iris: '#3f6b4c', belt: '#8a5a2c',
-  },
-  todd: {
-    skin: '#e0ab80', stub: '#c09070', hair: '#4a1c1c', hairLt: '#6e3430', style: 'wavy',
-    shirt: '#e8524a', shirtDk: '#b03a36', pants: '#a83834', boot: '#4a1c1c', iris: '#5a3a1e', belt: '#5a1e1a',
-  },
+// [skin, stubble/jaw, hair, hair light, style, shirt, shirt dark, pants, boots, iris, extras]
+const SPEC = {
+  jacob: ['#e6ae80', '#c4946c', '#1c4928', '#2f6b40', 'spiky', '#4ae86a', '#3ca759', '#2c4a5e', '#6b4226', '#3f6b4c', { tools: 1 }],
+  todd: ['#e0ab80', '#c09070', '#4a1c1c', '#6e3430', 'wavy', '#e8524a', '#b03a36', '#a83834', '#4a1c1c', '#5a3a1e', { wide: 1.12 }],
+  sonya: ['#eeba90', 0, '#4b1b34', '#7c4a5c', 'pony', '#e84a92', '#aa3975', '#5a3a6a', '#4b1b34', '#3f6b4c', { lady: 1 }],
+  jordan: ['#e8b184', '#cf9a70', '#4b291f', '#7a5644', 'spiky', '#e8784a', '#aa5942', '#4a4a58', '#3a2a24', '#5a3a1e', { camera: 1, wide: 0.94 }],
+  jerod: ['#edbb92', '#cfa078', '#4b401f', '#7a6c46', 'wavy', '#e8c84a', '#aa9142', '#4a505c', '#3a3a44', '#4a6a8a', { wide: 1.16 }],
+  samantha: ['#f0c09a', 0, '#1c493d', '#3c7a68', 'pony', '#4ae8b2', '#3ca78b', '#2f4a58', '#e8e4da', '#5a4a6e', { lady: 1 }],
+  cassandra: ['#ecb98e', 0, '#1c464d', '#3c7378', 'long', '#4adbe8', '#3c9eb1', '#4a5a7a', '#6a4a3a', '#4a6a5a', { lady: 1, apron: 1 }],
+  erika: ['#f2c49f', 0, '#1c2d4d', '#4c5c78', 'pony', '#4a86e8', '#3c63b1', '#e8e4f0', '#8a94a8', '#4a5a8a', { lady: 1 }],
+  levi: ['#ddab7c', '#bd8c62', '#2f1b4d', '#5c4a74', 'shaggy', '#8a4ae8', '#6839b1', '#3a3a52', '#24242c', '#5a3a1e', { wide: 1.15 }],
+  ronathon: ['#e9b68c', '#cf9a72', '#401b4d', '#6c4a74', 'wavy', '#c24ae8', '#9039b1', '#4a4458', '#2a2024', '#4a3a2a', { glasses: 1, tie: 1 }],
+  tim: ['#e2ac7e', '#c49268', '#423728', '#6f6250', 'none', '#c9a86a', '#957a59', '#b08f54', '#24242c', '#3a5a7a', { helmet: 1, stripes: 1, wide: 1.12 }],
+  myah: ['#f0c19c', 0, '#4b1b46', '#7c4a68', 'bun', '#e84ad0', '#aa39a0', '#6a6a8a', '#f4f0f4', '#5a3a2a', { lady: 1 }],
+  hayes: ['#f2c096', 0, '#221b4d', '#514a75', 'spiky', '#5c4ae8', '#4839b1', '#3a3a5a', '#8a8fa0', '#4a6ab0', { kid: 0.72, cape: '#e8322a' }],
+  addi: ['#f6cdaa', 0, '#6a5a48', '#a08a68', 'pony', '#9fdcff', '#779fc1', '#dff3ff', '#ffffff', '#4a8ab8', { kid: 0.7, lady: 1, gown: 1, tiara: 1 }],
+  brooks: ['#f4c8a2', 0, '#6a4a28', '#9a7a48', 'shaggy', '#37b34a', '#2e8242', '#3f6fa8', '#e8524a', '#4a7a4a', { kid: 0.58, overalls: 1 }],
+  isla: ['#f8d0b0', 0, '#8a6a50', '#b08a68', 'wisp', '#f2a3c2', '#b17796', '#f2a3c2', '#fadfea', '#5a7ab0', { kid: 0.5, bow: 1 }],
+  dayne: ['#e4b287', '#c6966e', '#3a3b42', '#67686c', 'none', '#b0b6c4', '#838498', '#5a6a8a', '#e8e4da', '#5a4a3a', { cap: '#d43b2f' }],
 };
+const LOOKS = {};
+for (const id in SPEC) {
+  const [skin, stub, hair, hairLt, style, shirt, shirtDk, pants, boot, iris, x] = SPEC[id];
+  LOOKS[id] = { skin, stub: stub || skin, hair, hairLt, style, shirt, shirtDk, pants, boot, iris, belt: id === 'jacob' ? '#8a5a2c' : shirtDk, x };
+}
+export const CAST_IDS = Object.keys(LOOKS);
 
 function headMold(L) {
   const m = new Mold();
@@ -111,7 +127,13 @@ function headMold(L) {
   }
   // hair cap, then the headband and knot over it
   m.ball(0, 0.27, -0.025, 0.205, L.hair, { s: [1.02, 0.86, 1] });
-  if (L.style === 'spiky') {
+  const back = (n, y0, step, r) => { for (let i = 0; i < n; i++) m.ball(Math.sin(i * 1.3) * 0.015, y0 - i * step, -0.2 - Math.sin(i / n * 2.6) * 0.07, r * (1 - i / n * 0.45), i % 2 ? L.hair : L.hairLt); };
+  if (L.style === 'pony') { back(5, 0.36, 0.075, 0.075); m.ball(0, 0.43, 0.06, 0.1, L.hairLt, { s: [1.5, 0.5, 1] }); }
+  else if (L.style === 'long') { for (const s of [-1, 1]) m.pill(s * 0.17, 0.12, -0.06, 0.06, 0.26, L.hair); m.pill(0, 0.08, -0.15, 0.13, 0.26, L.hairLt, { s: [1.3, 1, 0.7] }); m.ball(0.05, 0.43, 0.05, 0.1, L.hairLt, { s: [1.5, 0.5, 1] }); }
+  else if (L.style === 'bun') { m.ball(0, 0.52, -0.08, 0.11, L.hairLt).ball(0.05, 0.57, -0.05, 0.05, L.hair); for (const s of [-1, 1]) m.pill(s * 0.185, 0.15, 0.03, 0.022, 0.14, L.hair); }
+  else if (L.style === 'wisp') { m.cone(0, 0.5, 0.03, 0.03, 0.12, L.hairLt, { rz: 0.5 }).cone(0.03, 0.49, 0.05, 0.03, 0.1, L.hair, { rz: -0.6 }); }
+  else if (L.style === 'none') { /* hidden under a hat */ }
+  else if (L.style === 'spiky') {
     const spikes = [[0, 1, 0.35, 0.2], [-0.5, 1, 0.3, 0.17], [0.5, 1, 0.3, 0.17], [-0.95, 0.75, 0, 0.16], [0.95, 0.75, 0, 0.16],
       [-0.3, 1, -0.4, 0.2], [0.35, 1, -0.4, 0.2], [0, 0.7, -1, 0.18], [-0.7, 0.5, -0.8, 0.16], [0.7, 0.5, -0.8, 0.16]];
     for (const [x, y, z, h] of spikes) {
@@ -122,6 +144,12 @@ function headMold(L) {
     for (const [x, y, z] of [[-0.12, 0.42, 0.07], [0.02, 0.46, 0.06], [0.14, 0.41, 0.05], [-0.07, 0.44, -0.08], [0.1, 0.43, -0.09], [0, 0.35, -0.17]])
       m.ball(x, y, z, 0.085, L.hairLt);
   }
+  if (L.x.glasses) { for (const s of [-1, 1]) m.add(new THREE.TorusGeometry(0.058, 0.01, 6, 16), '#2a2024', s * 0.078, 0.213, 0.2); m.box(0, 0.22, 0.207, 0.05, 0.012, 0.012, '#2a2024'); }
+  if (L.x.lady || L.x.kid) for (const s of [-1, 1]) { m.ball(s * 0.12, 0.13, 0.158, 0.03, '#f09a8a', { s: [1.2, 0.8, 0.4] }); m.box(s * 0.118, 0.24, 0.18, 0.04, 0.012, 0.015, INK, { rz: s * 0.5 }); }
+  if (L.x.helmet) { m.ball(0, 0.3, 0, 0.245, '#d43b2f', { s: [1, 0.85, 1.05] }).rod(0, 0.3, -0.03, 0.34, 0.34, 0.03, '#b02a22', { s: [0.95, 1, 1.15] }).box(0, 0.4, 0.22, 0.12, 0.15, 0.03, '#ffd24a', { rx: -0.3 }).box(0, 0.49, -0.02, 0.04, 0.06, 0.4, '#b02a22'); return m; }
+  if (L.x.cap) { m.ball(0, 0.29, -0.01, 0.222, L.x.cap, { s: [1, 0.85, 1] }).box(0, 0.33, 0.25, 0.24, 0.025, 0.2, L.x.cap, { rx: 0.15 }).box(0, 0.4, 0.19, 0.11, 0.08, 0.02, '#fff', { rx: -0.35 }); return m; }
+  if (L.x.tiara) { m.add(new THREE.TorusGeometry(0.19, 0.016, 6, 20), '#e8fbff', 0, 0.36, 0, { rx: Math.PI / 2 - 0.2 }); for (const x of [-0.1, 0, 0.1]) m.cone(x, 0.47 - Math.abs(x) * 0.5, 0.17 - Math.abs(x) * 0.3, 0.035, x ? 0.1 : 0.16, x ? '#bfeaff' : '#4adbe8'); return m; }
+  if (L.x.bow) { for (const s of [-1, 1]) m.ball(s * 0.07 + 0.08, 0.47, 0.06, 0.06, '#ff7ab0', { s: [1.2, 0.8, 0.6] }); m.ball(0.08, 0.47, 0.08, 0.03, '#ffd6e8'); return m; }
   m.add(new THREE.TorusGeometry(0.2, 0.026, 8, 24), L.shirt, 0, 0.315, -0.005, { rx: Math.PI / 2 - 0.12, s: [1.02, 1.03, 1.3] });
   m.ball(0.12, 0.3, -0.19, 0.04, L.shirt);
   m.box(0.15, 0.2, -0.22, 0.05, 0.2, 0.015, L.shirtDk, { rz: 0.25, rx: 0.25 });
@@ -133,9 +161,12 @@ export class Person {
   constructor(look) {
     const L = LOOKS[look];
     this.root = new THREE.Group();
+    this.size = L.x.kid || 1;   // kids are shorter with bigger heads; root stays unscaled for the caller
+    const rig = this.rig = new THREE.Group();
+    rig.scale.setScalar(this.size); this.root.add(rig);
     this.phase = 0;
 
-    this.hips = joint(this.root, 0, 0.84, 0, new Mold()
+    this.hips = joint(rig, 0, 0.84, 0, new Mold()
       .pill(0, 0.02, 0, 0.135, 0.1, L.pants, { rz: Math.PI / 2, s: [1, 1, 0.9] }).geometry());
 
     const t = new Mold();
@@ -143,14 +174,24 @@ export class Person {
     t.rod(0, 0.18, 0, 0.215, 0.165, 0.28, L.shirt, { s: [1, 1, 0.78] });
     t.rod(0, 0.05, 0, 0.18, 0.18, 0.075, L.belt, { s: [1, 1, 0.82] });
     t.box(0, 0.05, 0.145, 0.07, 0.06, 0.03, '#ffd24a');
-    if (look === 'jacob') {       // tool belt: pouch, wrench, and the HM patch
+    if (L.x.tools) {       // tool belt: pouch, wrench, and the HM patch
       t.box(0.18, 0, 0.04, 0.06, 0.14, 0.12, '#a8713a');
       t.rod(0.19, 0.08, 0.05, 0.014, 0.014, 0.16, '#c9ccd8');
       t.box(0.19, 0.17, 0.05, 0.03, 0.05, 0.07, '#c9ccd8');
       t.box(0.1, 0.4, 0.168, 0.09, 0.055, 0.02, '#ffffff', { ry: 0.25 });
     }
+    if (L.x.camera) t.box(0, 0.27, 0.22, 0.17, 0.11, 0.08, '#2a2a34').rod(0, 0.27, 0.28, 0.045, 0.045, 0.07, '#5a5a68', { rx: Math.PI / 2 }).box(-0.1, 0.42, 0.15, 0.025, 0.28, 0.02, '#2a2a34', { rz: -0.35 }).box(0.1, 0.42, 0.15, 0.025, 0.28, 0.02, '#2a2a34', { rz: 0.35 });
+    if (L.x.tie) t.box(0, 0.36, 0.185, 0.055, 0.28, 0.02, '#ffd24a', { rx: 0.05 }).box(0, 0.5, 0.155, 0.06, 0.05, 0.03, '#ffd24a').box(0.13, 0.42, 0.165, 0.11, 0.07, 0.02, '#fff', { ry: 0.3 });
+    if (L.x.stripes) for (const y of [0.16, 0.34]) t.rod(0, y, 0, y > 0.2 ? 0.262 : 0.225, y > 0.2 ? 0.262 : 0.215, 0.05, '#f2ee4a', { s: [1, 1, 0.76] });
+    if (L.x.apron) t.box(0, 0.25, 0.172, 0.26, 0.34, 0.02, '#fffaf0').box(0, 0, 0.17, 0.32, 0.26, 0.02, '#fffaf0');
+    if (L.x.overalls) { t.box(0, 0.24, 0.165, 0.26, 0.24, 0.03, L.pants); for (const s of [-1, 1]) t.box(s * 0.1, 0.42, 0.15, 0.05, 0.24, 0.03, L.pants, { rx: -0.25 }).ball(s * 0.1, 0.35, 0.18, 0.02, '#ffd24a'); }
+    if (L.x.gown) t.add(new THREE.CylinderGeometry(0.17, 0.46, 0.68, 14), '#bfeaff', 0, -0.28, 0).add(new THREE.TorusGeometry(0.45, 0.03, 6, 20), '#ffffff', 0, -0.6, 0, { rx: Math.PI / 2 });
     this.torso = joint(this.hips, 0, 0.06, 0, t.geometry());
+    this.torso.scale.x = this.torso.scale.z = L.x.wide || (L.x.lady ? 0.86 : 1);
     this.head = joint(this.torso, 0, 0.62, 0.01, headMold(L).geometry());
+    if (L.x.kid) this.head.scale.setScalar(1.45);
+    if (L.x.lady) this.head.scale.set(1 / 0.86, 1, 1 / 0.86).multiplyScalar(L.x.kid ? 1.4 : 1);
+    if (L.x.cape) this.cape = joint(this.torso, 0, 0.5, -0.17, new Mold().box(0, -0.36, 0, 0.46, 0.75, 0.025, L.x.cape).geometry());
 
     const upper = new Mold().ball(0, 0, 0, 0.1, L.shirt).pill(0, -0.12, 0, 0.078, 0.14, L.shirt).geometry();
     const fore = new Mold().pill(0, -0.12, 0, 0.06, 0.17, L.skin).ball(0, -0.27, 0.01, 0.078, L.skin).geometry();
@@ -166,7 +207,7 @@ export class Person {
     this.shinR = joint(this.legR, 0, -0.38, 0, shin);
     this.shinL = joint(this.legL, 0, -0.38, 0, shin);
 
-    if (look === 'jacob') {
+    if (L.x.tools) {
       this.tool = joint(this.foreR, 0, -0.27, 0.02, new Mold()
         .rod(0, 0.28, 0, 0.026, 0.026, 0.8, '#c98d48')
         .rod(0, 0.7, 0, 0.05, 0.05, 0.07, '#7e2a22')
@@ -175,6 +216,7 @@ export class Person {
     }
   }
 
+  // s.set overrides any joint angle by name, for level-specific poses
   // s: { speed, air, vy, swing (0-3), swingT (0-1), spikeT (0-1 or -1), hurt, talk }
   pose(dt, time, s) {
     const run = Math.min(1, s.speed / 6);
@@ -216,6 +258,8 @@ export class Person {
     }
     if (s.hurt > 0) { tx = -0.4; hx = -0.3; ar = al = -0.8; }
 
+    if (s.set) ({ hipY = hipY, tx = tx, ty = ty, tz = tz, hx = hx, lr = lr, ll = ll, sr = sr, sl = sl, ar = ar, al = al, arz = arz, alz = alz, fr = fr, fl = fl } = s.set);
+
     const f = 1 - Math.exp(-dt * (s.swing ? 40 : 18));
     const to = (o, ax, v) => { o.rotation[ax] += (v - o.rotation[ax]) * f; };
     this.hips.position.y += (hipY - this.hips.position.y) * f;
@@ -225,6 +269,7 @@ export class Person {
     to(this.armR, 'x', ar); to(this.armL, 'x', al); to(this.armR, 'z', arz); to(this.armL, 'z', alz);
     to(this.foreR, 'x', fr); to(this.foreL, 'x', fl);
     if (this.tool) to(this.tool, 'x', tool);
+    if (this.cape) to(this.cape, 'x', 0.15 + run * 0.9 + Math.sin(time * 8) * 0.06 * (1 + run));
     this.torso.scale.y = 1 + breathe * 0.012;
   }
 }

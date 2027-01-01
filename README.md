@@ -51,21 +51,36 @@ Progress saves automatically in the browser (`localStorage`).
 
 ## 3D World
 
-`world/` is a separate third-person, open-world slice: Jacob, Todd's childhood home and yard, and
-My Pet Monster. Open it from the title screen or at `/world/`. It has its own code and does not
-touch arena saves.
+`world/` is a separate 3D game: one level for each of the 17 family members, each a different kind
+of game. Open it from the title screen or at `/world/`. It has its own code and does not touch arena
+saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 
-| Input | Touch | Keyboard / mouse |
+| Character | Level | Kind |
 |---|---|---|
-| Move | Left thumb | WASD |
-| Look | Drag the right side | Mouse drag or arrow keys |
-| Whack (3-hit combo) | Whack | J or click |
-| Volleyball spike (costs energy) | Spike | K |
-| Jump | Jump | Space |
-| Talk | Talk | E |
+| Super Todd | Sugar Rush | Giant smash-up of a candy city |
+| Sonya | The Library in the Sky | Floating platform climb |
+| Jordan | Uncle Safari | First-person photo safari |
+| Jerod | Zero Percent Warp | Tower stacker |
+| Jacob | Todd's House | Open-world monster brawl (`house.html`) |
+| Samantha | The Great Coop Escape | Giant chicken herding |
+| Cassandra | Orbital Brooks | Free-flying ingredient run |
+| Erika | Hard Mode | Obstacle course |
+| Levi | Full Send | Camaro stunt demolition |
+| Ronathon | Not Buying a Minivan | Floating parking lot sumo |
+| Tim | Five-Alarm Street | Fire hose rescue |
+| Myah | Laundry Day | Roll-up-everything |
+| Isla | Crib Mobile Galaxy | Tiny planets with their own gravity |
+| Hayes | Mecha Hayes | Flying mech shooter |
+| Addi | Avalanche | Downhill ice racer |
+| Brooks | Tornado Pinball | Pinball |
+| Dayne | Get to Kansas City | Truck-top highway run |
 
-- `world/main.js`: game loop, physics, camera, input, combat, monster AI, quest, HUD
-- `world/place.js`: the map, its colliders and coins
+Each level shows its touch or keyboard controls before it starts.
+
+- `world/hub.js`: character select
+- `world/engine.js`: renderer, loop, input, effects, saves, and `Walker` (the shared third-person controller)
+- `world/levels/`: one file per level; to add one, write a module like its neighbours and list it in `index.js`
+- `world/house.js`, `world/place.js`: Jacob's level and its map
 - `world/art.js`: 3D characters and the geometry builder
 - `world/vendor/`: Three.js r170 (MIT), stored locally so there is still no build step
 
