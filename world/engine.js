@@ -56,21 +56,21 @@ $('mute').addEventListener('click', () => {
 /* ------------------------------ input ------------------------------ */
 
 const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0, moved: 0 }, sides = new Map();
-const input = { x: 0, y: 0, lookX: 0, lookY: 0, a: false, b: false, aHit: false, bHit: false };
-const held = { a: false, b: false };
+const input = { x: 0, y: 0, lookX: 0, lookY: 0, a: false, b: false, c: false, aHit: false, bHit: false, cHit: false };
+const held = { a: false, b: false, c: false };
 const press = n => { if (!held[n]) input[n + 'Hit'] = true; held[n] = true; };
 const AKEYS = ['Space', 'Enter'], BKEYS = ['KeyJ', 'KeyK', 'KeyE', 'ShiftLeft', 'ShiftRight'];
 const keyFor = code => {
   const c = level && level.controls.keys;
-  if (c) return c.a.includes(code) ? 'a' : c.b.includes(code) ? 'b' : null;
+  if (c) return c.a.includes(code) ? 'a' : c.b.includes(code) ? 'b' : c.c && c.c.includes(code) ? 'c' : null;
   return AKEYS.includes(code) ? 'a' : BKEYS.includes(code) ? 'b' : null;
 };
 function releaseAll() {
   for (const k in keys) keys[k] = false;
-  held.a = held.b = false; stick.id = look.id = null; stick.x = stick.y = 0; sides.clear(); $('stick').style.display = 'none';
-  for (const b of ['bA', 'bB']) $(b).classList.remove('down');
+  held.a = held.b = held.c = false; stick.id = look.id = null; stick.x = stick.y = 0; sides.clear(); $('stick').style.display = 'none';
+  for (const b of ['bA', 'bB', 'bC']) $(b).classList.remove('down');
 }
-for (const [id, n] of [['bA', 'a'], ['bB', 'b']]) {
+for (const [id, n] of [['bA', 'a'], ['bB', 'b'], ['bC', 'c']]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); $(id).setPointerCapture(e.pointerId); $(id).classList.add('down'); press(n); });
   for (const ev of ['pointerup', 'pointercancel']) $(id).addEventListener(ev, () => { $(id).classList.remove('down'); held[n] = false; });
 }
@@ -122,7 +122,7 @@ function readInput(dt) {
   input.x = clamp(stick.x + k('KeyD') - k('KeyA') + (L ? 0 : k('ArrowRight') - k('ArrowLeft')), -1, 1);
   input.y = clamp(stick.y + k('KeyW') - k('KeyS') + (L ? 0 : k('ArrowUp') - k('ArrowDown')), -1, 1);
   if (L) { input.lookX += (k('ArrowRight') - k('ArrowLeft')) * dt * 2.2; input.lookY += (k('ArrowDown') - k('ArrowUp')) * dt * 1.3; }
-  input.a = held.a; input.b = held.b;
+  input.a = held.a; input.b = held.b; input.c = held.c;
 }
 
 /* ------------------------------ effects ------------------------------ */
@@ -240,8 +240,9 @@ export const G = {
   banner(text) { const b = $('banner'); b.textContent = text; b.classList.add('on'); bannerT = 1.5; },
   stat(text) { if ($('stat').textContent !== text) $('stat').textContent = text; },
   bar(v, label, color) { const b = $('meter'); b.classList.remove('off'); $('meterFill').style.width = clamp(v, 0, 1) * 100 + '%'; if (color) $('meterFill').style.background = color; if (label && $('meterName').textContent !== label) $('meterName').textContent = label; },
-  label(n, text) { const s = $(n === 'a' ? 'bA' : 'bB').firstElementChild; if (s.textContent !== text) s.textContent = text; },
-  dim(n, on) { $(n === 'a' ? 'bA' : 'bB').classList.toggle('empty', on); },
+  // an empty label hides the button
+  label(n, text) { const b = $('b' + n.toUpperCase()), s = b.firstElementChild; if (s.textContent !== text) { s.textContent = text; b.style.visibility = text ? '' : 'hidden'; } },
+  dim(n, on) { $('b' + n.toUpperCase()).classList.toggle('empty', on); },
   flash(color = '#e8322a', o = 0.45) { const f = $('flash'); f.style.background = color; f.animate([{ opacity: o }, { opacity: 0 }], 420); },
   shake(v) { shakeAmt = Math.max(shakeAmt, v); },
   slow(t, k = 0.1) { slowT = t; slowK = k; },
@@ -363,18 +364,18 @@ export function openLevel(L) {
   run = L.build(G); input.lookX = input.lookY = 0;
   run.update(0.0001, 0);
   const c = L.controls;
-  show('bA', !!c.a && !c.taps); show('bB', !!c.b && !c.taps); if (c.a) G.label('a', c.a); if (c.b) G.label('b', c.b); G.dim('a', false); G.dim('b', false);
+  show('bA', !!c.a && !c.taps); show('bB', !!c.b && !c.taps); show('bC', !!c.c && !c.taps); if (c.c) G.label('c', c.c); G.dim('c', false); if (c.a) G.label('a', c.a); if (c.b) G.label('b', c.b); G.dim('a', false); G.dim('b', false);
   $('introTitle').textContent = L.title; $('introKind').textContent = L.kind; $('introLine').textContent = L.line; $('introGoal').textContent = L.goal;
   $('introTip').textContent = matchMedia('(hover:hover) and (pointer:fine)').matches ? L.keysTip : L.tip;
   drawFace($('introFace'), L.id, L.expr || 'determined', 1);
   $('hudName').textContent = L.title;
   show('intro', true);
 }
-function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
+function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = input.cHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
 function finish(n, text, extra) {
   if (G.mode !== 'play') return;
   G.mode = 'over'; releaseAll();
-  if (n) { saveStars(level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
+  if (n) { saveStars(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
   const done = level;
   setTimeout(() => {
     if (level !== done || G.mode !== 'over') return;
@@ -406,7 +407,7 @@ export function tick(raw) {
     readInput(raw);
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); }
     if (run && G.mode === 'play') run.update(dt, G.time);
-    input.aHit = input.bHit = false; input.lookX = input.lookY = 0;
+    input.aHit = input.bHit = input.cHit = false; input.lookX = input.lookY = 0;
   } else if (G.mode === 'hub') run.update(dt, G.time);
   else if (G.mode === 'over' && run.over) run.over(dt, G.time);
   else if (G.mode === 'intro' && run.intro) run.intro(dt, G.time);

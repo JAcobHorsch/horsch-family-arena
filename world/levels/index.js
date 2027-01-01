@@ -3,6 +3,10 @@ import todd from './todd.js';
 import sonya from './sonya.js';
 import jordan from './jordan.js';
 import jerod from './jerod.js';
+import calls from './jacob-calls.js';
+import pipe from './jacob-pipe.js';
+import sewer from './jacob-sewer.js';
+import king from './jacob-king.js';
 import samantha from './samantha.js';
 import cassandra from './cassandra.js';
 import erika from './erika.js';
@@ -16,6 +20,7 @@ import addi from './addi.js';
 import brooks from './brooks.js';
 import dayne from './dayne.js';
 
-const jacob = { id: 'jacob', title: "Todd's House", kind: 'Open-world monster brawl', page: 'house.html' };
+// Todd's second level is its own page, with its own engine and map.
+const house = { id: 'todd', key: 'todd-house', title: "Todd's House", kind: 'Open-world monster brawl', page: 'house.html' };
 
-export const LEVELS = [todd, sonya, jordan, jerod, jacob, samantha, cassandra, erika, levi, ronathon, tim, myah, isla, hayes, addi, brooks, dayne];
+export const LEVELS = [todd, house, sonya, jordan, jerod, calls, pipe, sewer, king, samantha, cassandra, erika, levi, ronathon, tim, myah, isla, hayes, addi, brooks, dayne];

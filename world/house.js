@@ -1,7 +1,7 @@
 // World mode: a small third-person open-world slice of Horsch Family Arena.
-// One fighter (Jacob), one place (Todd's childhood home), one enemy (My Pet Monster).
+// One fighter (Todd), one place (his childhood home), one enemy (My Pet Monster).
 import * as THREE from 'three';
-import { Person, PetMonster, makeVolleyball } from './art.js';
+import { Person, PetMonster, Mold, matWorld } from './art.js';
 import { buildPlace, solids, COINS, HOUSE, BOUNDS, TRAMPOLINE, PORCH, FLOOR } from './place.js';
 
 const $ = id => document.getElementById(id);
@@ -153,9 +153,9 @@ function stepPops(dt) {
 
 /* ------------------------------ actors ------------------------------ */
 
-const jacob = new Person('jacob'), todd = new Person('todd');
-scene.add(jacob.root, todd.root);
-todd.root.position.set(PORCH.x, FLOOR, PORCH.z);
+const hero = new Person('todd'), sonya = new Person('sonya');
+scene.add(hero.root, sonya.root);
+sonya.root.position.set(PORCH.x, FLOOR, PORCH.z);
 
 const START = { x: 0, z: 21 };
 const P = { x: START.x, y: 0, z: START.z, vx: 0, vy: 0, vz: 0, r: 0.36, h: 1.75, yaw: Math.PI, hp: 150, maxHp: 150, en: 100,
@@ -191,22 +191,23 @@ scene.add(beacon);
 
 const TALKS = {
   intro: [
-    ['todd', 'determined', 'Jacob. Good. You brought the plunger.'],
-    ['jacob', 'neutral', 'You said the kitchen sink was backed up.'],
-    ['todd', 'neutral', "The sink's fine. My Pet Monsters are standing up again."],
-    ['jacob', 'surprised', '...How many?'],
-    ['todd', 'smug', 'Start with the yard. Then we talk about the living room.'],
+    ['sonya', 'surprised', "Todd! Your old toys are standing up again."],
+    ['todd', 'neutral', 'My Pet Monsters? I packed those away in 1986.'],
+    ['sonya', 'determined', 'Well, they unpacked. They are all over the yard.'],
+    ['todd', 'neutral', "Where's Jacob? His van is right there."],
+    ['sonya', 'neutral', 'Under the street with a plunger. You are on your own.'],
+    ['todd', 'smug', 'Good. I have had two bags of candy.'],
   ],
   house: [
-    ['todd', 'surprised', "Yard's clear? Great. The big one is on my couch."],
-    ['jacob', 'determined', 'This is getting billed as an emergency call.'],
+    ['sonya', 'surprised', "Yard's clear? Great. The big one is on the couch."],
+    ['todd', 'determined', 'Nobody sits in my spot.'],
   ],
   end: [
-    ['jacob', 'neutral', 'House is clear. There is stuffing in everything.'],
+    ['todd', 'neutral', 'House is clear. There is stuffing in everything.'],
     ['todd', 'smug', "Forty years and this place still smells the same."],
-    ['todd', 'neutral', "Look around all you want. I heard more of them out by the woods."],
+    ['sonya', 'neutral', 'Look around all you want. I heard more of them out by the woods.'],
   ],
-  idle: [['todd', 'neutral', 'Nothing fixes a bad day like that trampoline out back.']],
+  idle: [['sonya', 'neutral', 'Nothing fixes a bad day like that trampoline out back.']],
 };
 const YARD = [[-7, 12], [6, 19], [-13, -9], [3, -18], [11, -15], [-6, -24]];
 const ROOMS = [[4.6, 3.6], [0.2, -2.6], [-5, 1.4]];
@@ -215,10 +216,10 @@ const Q = { stage: 0, total: 0 };
 function setQuest(title, text) { $('qTitle').textContent = title; $('qText').textContent = text; }
 function refreshQuest() {
   const left = pets.filter(e => e.quest).length, done = Q.total - left;
-  if (Q.stage === 0) setQuest('House call', 'Talk to Todd on the porch');
+  if (Q.stage === 0) setQuest('House call', 'Talk to Sonya on the porch');
   if (Q.stage === 1) setQuest('Clear the yard', `Pet Monsters beaten: ${done} of ${Q.total}`);
   if (Q.stage === 2) setQuest('Clear the house', `Go inside. Beaten: ${done} of ${Q.total}`);
-  if (Q.stage === 3) setQuest('Job done', 'Tell Todd the house is clear');
+  if (Q.stage === 3) setQuest('Job done', 'Tell Sonya the house is clear');
   if (Q.stage === 4) setQuest('Free roam', `Coins found: ${coins.filter(c => !c.on).length} of ${coins.length}`);
 }
 function startWave(stage, list, zone, big) {
@@ -228,7 +229,7 @@ function startWave(stage, list, zone, big) {
   Q.total = list.length + (big ? 1 : 0);
   MUSIC.play('boss'); refreshQuest();
 }
-function talkToTodd() {
+function talkToSonya() {
   P.vx = P.vz = 0;
   if (Q.stage === 0) say(TALKS.intro, () => { banner('Clear the yard'); startWave(1, YARD, 'yard'); });
   else if (Q.stage === 3) say(TALKS.end, () => { Q.stage = 4; banner('Free roam'); MUSIC.sting('triumph'); refreshQuest(); });
@@ -239,7 +240,7 @@ function waveCheck() {
   if (pets.some(e => e.quest)) return;
   if (Q.stage === 1) setTimeout(() => say(TALKS.house, () => { banner('The living room'); startWave(2, ROOMS, 'house', [5.6, -1.6]); }), 900);
   if (Q.stage === 2) {
-    try { const s = JSON.parse(localStorage.getItem('horsch-world') || '{}'); s.jacob = 3; localStorage.setItem('horsch-world', JSON.stringify(s)); } catch (e) { /* private mode: play on without saving */ }
+    try { const s = JSON.parse(localStorage.getItem('horsch-world') || '{}'); s['todd-house'] = 3; localStorage.setItem('horsch-world', JSON.stringify(s)); } catch (e) { /* private mode: play on without saving */ }
     Q.stage = 3; banner('House cleared'); Sfx.victory(); MUSIC.play('suburb-day'); refreshQuest(); }
 }
 
@@ -254,7 +255,7 @@ function drawFace(canvas, id, expr, t) {
   FACES.draw(g, { id, expr, t, facing: 1 });
 }
 function say(lines, then) { talk = { lines, i: 0, n: 0, t: 0, then }; $('talk').classList.remove('off'); $('pad').classList.add('off'); releaseAll(); showLine(); }
-function showLine() { const [who] = talk.lines[talk.i]; $('who').textContent = who === 'todd' ? 'Todd' : 'Jacob'; $('line').textContent = ''; talk.n = 0; }
+function showLine() { const [who] = talk.lines[talk.i]; $('who').textContent = who === 'todd' ? 'Todd' : 'Sonya'; $('line').textContent = ''; talk.n = 0; }
 function advance() {
   if (!talk || talk.t < 0.25) return;
   const text = talk.lines[talk.i][2];
@@ -269,7 +270,7 @@ function stepTalk(dt) {
   const [who, expr, text] = talk.lines[talk.i];
   const n = Math.min(text.length, talk.n + dt * 42);
   if (Math.floor(n) !== Math.floor(talk.n) || n === text.length) {
-    if (Math.floor(n / 3) !== Math.floor(talk.n / 3)) Sfx.voice(who === 'todd' ? 130 : 175);
+    if (Math.floor(n / 3) !== Math.floor(talk.n / 3)) Sfx.voice(who === 'todd' ? 130 : 230);
     $('line').textContent = text.slice(0, Math.floor(n));
   }
   talk.n = n;
@@ -287,7 +288,7 @@ function act(name) {
   if (name === 'hit') P.queued = true;
   if (name === 'jump') P.jumpBuf = 0.14;
   if (name === 'spike') startSpike();
-  if (name === 'talk' && canTalk()) talkToTodd();
+  if (name === 'talk' && canTalk()) talkToSonya();
 }
 const canTalk = () => near(P, PORCH) < 2.6 && Math.abs(P.y - FLOOR) < 0.8;
 for (const [id, name] of [['bHit', 'hit'], ['bJump', 'jump'], ['bSpike', 'spike'], ['bTalk', 'talk']]) {
@@ -341,7 +342,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 /* ------------------------------ combat ------------------------------ */
 
 const SWINGS = [null, { dur: 0.36, dmg: 18, kb: 5 }, { dur: 0.36, dmg: 18, kb: 5 }, { dur: 0.52, dmg: 34, kb: 11 }];
-const WORDS = ['Plunk!', 'Splunk!', 'Thwop!', 'Bonk!', 'Gloop!'];
+const WORDS = ['Pow!', 'Wham!', 'Thwop!', 'Bonk!', 'Biff!'];
 
 function nearestPet(range, arc = 9) {
   let best = null, bd = range;
@@ -369,15 +370,16 @@ function startSpike() {
   if (t) P.yaw = Math.atan2(t.x - P.x, t.z - P.z);
   P.target = t;
 }
-function launchBall() {
-  const mesh = makeVolleyball();
-  scene.add(mesh);
-  const x = P.x + Math.sin(P.yaw) * 0.5, z = P.z + Math.cos(P.yaw) * 0.5, y = P.y + 2;
-  const t = P.target && pets.includes(P.target) ? P.target : null;
-  const T = t ? Math.max(0.15, near(P, t) / 17) : 0.7;
-  const b = { mesh, x, y, z, vx: Math.sin(P.yaw) * 17, vz: Math.cos(P.yaw) * 17, vy: 0, left: 4, life: 2.4, hit: new Set() };
-  if (t) { b.vx = (t.x - x) / T; b.vz = (t.z - z) / T; b.vy = (t.y + 0.7 * t.m.size - y) / T + 6 * T; }
-  balls.push(b); Sfx.special();
+// Todd's special: the sugar kicks in and insulin needles fly out in every direction
+const needleGeo = new Mold().rod(0, 0, 0, 0.07, 0.07, 0.42, '#bfefff', { rx: Math.PI / 2 }).rod(0, 0, 0.34, 0.018, 0.018, 0.34, '#e8ecf4', { rx: Math.PI / 2 }).rod(0, 0, -0.26, 0.1, 0.1, 0.06, '#ff7a2c', { rx: Math.PI / 2 }).geometry();
+function launchNeedles() {
+  const n = 14, t = P.target && pets.includes(P.target) ? Math.atan2(P.target.x - P.x, P.target.z - P.z) : P.yaw;
+  for (let i = 0; i < n; i++) {
+    const a = t + i / n * Math.PI * 2, mesh = new THREE.Mesh(needleGeo, matWorld);
+    mesh.rotation.y = a; scene.add(mesh);
+    balls.push({ mesh, x: P.x, y: P.y + 0.95, z: P.z, vx: Math.sin(a) * 19, vz: Math.cos(a) * 19, life: 0.6, hit: new Set() });
+  }
+  burst(P.x, P.y + 1, P.z, 16, ['#ff3b1e', '#ffffff', '#bfefff'], 6, 0.13); pop('SUGAR!', P.x, P.y + 2.4, P.z, 36, '#ff8a6a'); shake = Math.max(shake, 0.25); Sfx.special();
 }
 function hurtPet(e, dmg, kb, fx, fz, heavy) {
   e.hp -= dmg; e.hurt = heavy ? 0.45 : 0.22;
@@ -387,7 +389,7 @@ function hurtPet(e, dmg, kb, fx, fz, heavy) {
   e.vx = fx * kb * k; e.vz = fz * kb * k; if (heavy && !e.big) e.vy = 5;
   const y = e.y + 0.8 * e.m.size;
   burst(e.x - fx * 0.3, y, e.z - fz * 0.3, heavy ? 12 : 7, ['#ffffff', '#fff2c0', '#8a76c6'], heavy ? 6 : 4, 0.11);
-  pop(heavy ? 'KA-PLUNGE!' : WORDS[Math.floor(rand(0, WORDS.length))], e.x + rand(-0.3, 0.3), y + 0.5, e.z, heavy ? 38 : 25, heavy ? '#ffd24a' : '#ffffff');
+  pop(heavy ? 'TODDFATHER!' : WORDS[Math.floor(rand(0, WORDS.length))], e.x + rand(-0.3, 0.3), y + 0.5, e.z, heavy ? 38 : 25, heavy ? '#ffd24a' : '#ffffff');
   heavy ? Sfx.heavy() : Sfx.hit();
   shake = Math.max(shake, heavy ? 0.3 : 0.12); stop = heavy ? 0.085 : 0.045;
   P.en = Math.min(100, P.en + 6);
@@ -463,7 +465,7 @@ function stepPlayer(dt, time) {
   }
   if (P.spikeT >= 0) {
     P.spikeT += dt / 0.5;
-    if (P.spikeT > 0.48 && !P.spiked) { P.spiked = true; launchBall(); }
+    if (P.spikeT > 0.48 && !P.spiked) { P.spiked = true; launchNeedles(); }
     if (P.spikeT >= 1) P.spikeT = -1;
   }
 
@@ -473,10 +475,10 @@ function stepPlayer(dt, time) {
   const v = Math.hypot(P.vx, P.vz);
   if (P.ground && v > 2.5 && !busy) { P.stepD = (P.stepD || 0) + v * dt; if (P.stepD > 2.1) { P.stepD = 0; Sfx.step(); } }
 
-  jacob.root.position.set(P.x, P.y, P.z); jacob.root.rotation.y = P.yaw;
-  jacob.root.rotation.x += ((mode === 'down' ? -1.5 : 0) - jacob.root.rotation.x) * (1 - Math.exp(-dt * 9));
-  jacob.root.visible = P.safe <= 0 || P.hurt > 0 || Math.floor(time * 14) % 2 === 0 || !!talk;
-  jacob.pose(dt, time, { speed: v, air: !P.ground, vy: P.vy, swing: P.swing, swingT: P.swingT, spikeT: P.spikeT, hurt: P.hurt, talk: talk && talk.lines[talk.i][0] === 'jacob' });
+  hero.root.position.set(P.x, P.y, P.z); hero.root.rotation.y = P.yaw;
+  hero.root.rotation.x += ((mode === 'down' ? -1.5 : 0) - hero.root.rotation.x) * (1 - Math.exp(-dt * 9));
+  hero.root.visible = P.safe <= 0 || P.hurt > 0 || Math.floor(time * 14) % 2 === 0 || !!talk;
+  hero.pose(dt, time, { speed: v, air: !P.ground, vy: P.vy, swing: P.swing, swingT: P.swingT, spikeT: P.spikeT, hurt: P.hurt, talk: talk && talk.lines[talk.i][0] === 'todd' });
 }
 
 const DOORWAY = { x: -2.5, z: 1.6 };
@@ -539,21 +541,13 @@ function stepPets(dt, time) {
 function stepBalls(dt) {
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i];
-    b.life -= dt; b.vy -= 12 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    if (b.y < 0.2 && b.vy < 0) { b.y = 0.2; b.vy *= -0.65; Sfx.step(); }
-    for (const e of pets) {
-      if (b.hit.has(e) || Math.hypot(b.x - e.x, b.z - e.z) > e.r + 0.45 || Math.abs(b.y - (e.y + 0.7 * e.m.size)) > e.h) continue;
-      b.hit.add(e); b.left--;
-      const s = Math.hypot(b.vx, b.vz) || 1;
-      hurtPet(e, 30, 8, b.vx / s, b.vz / s, false);
-      // ricochet to the next toy in line
-      const n = pets.filter(o => !b.hit.has(o) && near(o, b) < 9).sort((p, q) => near(p, b) - near(q, b))[0];
-      if (n) { const T = Math.max(0.15, near(n, b) / 15); b.vx = (n.x - b.x) / T; b.vz = (n.z - b.z) / T; b.vy = (n.y + 0.7 * n.m.size - b.y) / T + 6 * T; b.life = Math.max(b.life, 1); }
-      else { b.vx *= -0.4; b.vz *= -0.4; b.vy = 6; b.life = Math.min(b.life, 0.8); }
-      break;
+    b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt;
+    for (const e of [...pets]) {
+      if (b.hit.has(e) || Math.hypot(b.x - e.x, b.z - e.z) > e.r + 0.35 || b.y < e.y || b.y > e.y + e.h + 0.3) continue;
+      b.hit.add(e); hurtPet(e, 26, 7, b.vx / 19, b.vz / 19, false);
     }
-    b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.x += dt * 14; b.mesh.rotation.y += dt * 6;
-    if (b.life <= 0 || b.left <= 0) { burst(b.x, b.y, b.z, 6, ['#fff7e2', '#4a86e8'], 3, 0.1); scene.remove(b.mesh); balls.splice(i, 1); }
+    b.mesh.position.set(b.x, b.y, b.z);
+    if (b.life <= 0) { scene.remove(b.mesh); balls.splice(i, 1); }
   }
 }
 
@@ -585,7 +579,7 @@ function stepCamera(dt, time) {
   if (mode === 'title') {
     const a = 0.55 + Math.sin(time * 0.12) * 0.5, w = innerWidth < innerHeight ? 1.3 : 1;
     camera.position.set(Math.sin(a) * 23 * w, 7.5 * w, 6 + Math.cos(a) * 21 * w); camera.lookAt(0, 4.4, 2);
-    place.roof.visible = true; jacob.root.visible = true;
+    place.roof.visible = true; hero.root.visible = true;
     return;
   }
   const inside = indoors(P);
@@ -660,8 +654,8 @@ function tick(dt) {
   if (stop > 0) { stop -= dt; d = dt * 0.08; }        // hit-stop
   stepPlayer(d, clock); stepPets(d, clock); stepBalls(d); stepRoam(d); stepCoins(d, clock); stepBits(d);
   const look2 = Math.atan2(P.x - PORCH.x, P.z - PORCH.z);
-  todd.root.rotation.y += wrap((near(P, PORCH) < 9 ? look2 : 0) - todd.root.rotation.y) * (1 - Math.exp(-dt * 4));
-  todd.pose(dt, clock, { speed: 0, spikeT: -1, talk: talk && talk.lines[talk.i][0] === 'todd' });
+  sonya.root.rotation.y += wrap((near(P, PORCH) < 9 ? look2 : 0) - sonya.root.rotation.y) * (1 - Math.exp(-dt * 4));
+  sonya.pose(dt, clock, { speed: 0, spikeT: -1, talk: talk && talk.lines[talk.i][0] === 'sonya' });
   place.clouds.rotation.y = clock * 0.004;
   if (talk) stepTalk(dt);
   stepCamera(dt, clock);
@@ -688,7 +682,7 @@ function begin() {
   if (mode !== 'title') return;
   Sfx.unlock(); MUSIC.unlock(); MUSIC.play('suburb-day');
   $('title').classList.add('off'); $('hud').classList.remove('off');
-  mode = 'play'; refreshQuest(); drawFace($('myFace'), 'jacob', 'determined', 1);
+  mode = 'play'; refreshQuest(); drawFace($('myFace'), 'todd', 'determined', 1);
   banner("Todd's house");
 }
 $('play').addEventListener('click', begin);

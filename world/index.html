@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Horsch Family World</title>
-<meta name="claude:search" content="A collection of seventeen small 3D cartoon games that run in the browser on a phone or computer, one for each member of a family. Players pick a character from a 3D line-up and play levels such as a giant smashing a candy city, a photo safari, a tower stacker, a flying mech shooter, tiny planets, pinball and jumping between moving trucks, earning up to three stars each.">
+<meta name="claude:search" content="A collection of more than twenty small 3D cartoon games that run in the browser on a phone or computer, one for each member of a family. Players pick a character from a 3D line-up and play levels such as a giant smashing a candy city, a photo safari, a tower stacker, a flying mech shooter, driving a plumbing truck and fighting sewer monsters, tiny planets, pinball and jumping between moving trucks, earning up to three stars each.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a12">
-<link rel="stylesheet" href="world.css?v=2">
+<link rel="stylesheet" href="world.css?v=3">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -17,7 +17,7 @@
   <b id="stat"></b>
   <div id="meter" class="off"><span id="meterName"></span><div><i id="meterFill"></i></div></div>
   <div id="stick"><i></i></div>
-  <div id="pad"><button id="bB"><span></span></button><button id="bA"><span></span></button></div>
+  <div id="pad"><button id="bC"><span></span></button><button id="bB"><span></span></button><button id="bA"><span></span></button></div>
 </div>
 <div id="pops"></div>
 <div id="flash"></div>
@@ -27,6 +27,7 @@
   <header><a href="../index.html">Arena</a><h1>Horsch Family World</h1><b id="total"></b></header>
   <div id="pickCard">
     <h2 id="pickName"></h2>
+    <div id="pickTabs"></div>
     <p id="pickLevel"></p>
     <p id="pickKind"></p>
     <div class="stars" id="pickStars"></div>

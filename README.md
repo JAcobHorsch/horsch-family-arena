@@ -51,17 +51,21 @@ Progress saves automatically in the browser (`localStorage`).
 
 ## 3D World
 
-`world/` is a separate 3D game: one level for each of the 17 family members, each a different kind
-of game. Open it from the title screen or at `/world/`. It has its own code and does not touch arena
+`world/` is a separate 3D game: 21 levels starring the 17 family members, each a different kind of
+game (Todd has two, Jacob has four). Open it from the title screen or at `/world/`. It has its own code and does not touch arena
 saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 
 | Character | Level | Kind |
 |---|---|---|
 | Super Todd | Sugar Rush | Giant smash-up of a candy city |
+| Super Todd | Todd's House | Open-world monster brawl (`house.html`) |
 | Sonya | The Library in the Sky | Floating platform climb |
 | Jordan | Uncle Safari | First-person photo safari |
 | Jerod | Zero Percent Warp | Tower stacker |
-| Jacob | Todd's House | Open-world monster brawl (`house.html`) |
+| Jacob | House Calls | Drive the HM truck to flooding houses, then hop out and plunge |
+| Jacob | Down the Drain | 360-degree pipe surfing |
+| Jacob | The Sewer Kingdom | Sewer monster brawl |
+| Jacob | The Clog King | Giant boss fight, finished with the truck |
 | Samantha | The Great Coop Escape | Giant chicken herding |
 | Cassandra | Orbital Brooks | Free-flying ingredient run |
 | Erika | Hard Mode | Obstacle course |
@@ -80,7 +84,8 @@ Each level shows its touch or keyboard controls before it starts.
 - `world/hub.js`: character select
 - `world/engine.js`: renderer, loop, input, effects, saves, and `Walker` (the shared third-person controller)
 - `world/levels/`: one file per level; to add one, write a module like its neighbours and list it in `index.js`
-- `world/house.js`, `world/place.js`: Jacob's level and its map
+- `world/house.js`, `world/place.js`: Todd's House and its map
+- `world/plumbing.js`: shared by Jacob's levels: the HM truck, his moves and the sewer monsters
 - `world/art.js`: 3D characters and the geometry builder
 - `world/vendor/`: Three.js r170 (MIT), stored locally so there is still no build step
 
