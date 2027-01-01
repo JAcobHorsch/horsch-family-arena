@@ -49,7 +49,7 @@ and come back stronger.
 
 Progress saves automatically in the browser (`localStorage`).
 
-## 3D World (test)
+## 3D World
 
 `world/` is a separate third-person, open-world slice: Jacob, Todd's childhood home and yard, and
 My Pet Monster. Open it from the title screen or at `/world/`. It has its own code and does not

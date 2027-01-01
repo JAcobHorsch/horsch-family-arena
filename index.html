@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <title>Horsch Family Arena</title>
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -43,9 +43,11 @@
   <div class="title-wrap">
     <div class="game-logo">HORSCH FAMILY<span>ARENA</span></div>
     <p class="tagline">Fight. Earn. Ascend.</p>
-    <button class="bigbtn" id="titleStart">CAMPAIGN</button>
-    <button class="bigbtn alt" id="titleArena">ARENA</button>
-    <a class="smallbtn" href="world/index.html" style="text-decoration:none">3D World (test)</a>
+    <div class="modes">
+      <button class="bigbtn" id="titleStart">CAMPAIGN</button>
+      <button class="bigbtn alt" id="titleArena">ARENA</button>
+      <a class="bigbtn world" id="titleWorld" href="world/index.html">3D WORLD</a>
+    </div>
     <button class="smallbtn danger hidden" id="titleReset">Reset Save</button>
     <p class="kbd-hint">Keyboard: A/D move &middot; W jump &middot; S crouch &middot; J=combo &middot; K=ranged &middot; L=launcher &middot; I=special</p>
   </div>

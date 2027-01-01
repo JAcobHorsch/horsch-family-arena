@@ -224,3 +224,11 @@ canvas#game { position:fixed; inset:0; display:block; width:100%; height:100%; }
   align-items: center; justify-content: center; gap: 6px; background: rgba(12,10,20,0.62); }
 .lock-veil span { font-size: 26px; }
 .lock-veil b { font-size: 10px; color: #c9c2b0; text-align: center; line-height: 1.35; font-weight: 700; }
+
+/* title screen: the 3D World entry */
+.bigbtn.world { background: linear-gradient(180deg, #8df7a0, #4ae86a 60%, #2fa84c); border-color:#d6ffdd; text-decoration:none; box-shadow:0 0 22px rgba(74,232,106,.3), 0 5px 0 #1c4928; }
+.modes { display:flex; flex-direction:column; align-items:center; gap:22px; }
+@media (max-height:480px) {
+  .title-wrap { gap:12px; } .title-wrap .game-logo { font-size:19vh; }
+  .modes { flex-direction:row; gap:14px; } .modes .bigbtn { padding:14px 22px; font-size:16px; letter-spacing:2px; }
+}
