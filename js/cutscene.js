@@ -127,6 +127,7 @@ const Cut = (() => {
     if (ended) return;
     ended = true;
     sc = null;
+    Voices.stop();
     if (window.MUSIC) MUSIC.duck(false);
     const cb = done; done = null;
     if (cb) cb();
@@ -262,6 +263,7 @@ const Cut = (() => {
       const txt = s.text || '';
       bubble = { who: s.say, text: txt, shown: 0, t: 0, dur: s.dur || (1.1 + txt.length * 0.045), hold: 0, expr: s.expr || null, owner: s };
       Sfx.unlock();
+      Voices.say(s.say, txt, true);
       if (window.MUSIC) MUSIC.duck(true);
     } else if (s.impact != null) {
       // the frame itself flinches: brief inverted frames on a hit
@@ -324,7 +326,7 @@ const Cut = (() => {
       // typewriter first, then hold; a tap skips ahead (see tap()).
       // Only THIS step's bubble counts — another track may own the current one.
       if (bubble && bubble.owner !== s) return true;
-      return bubble ? (bubble.shown >= bubble.text.length && bubble.hold >= bubble.dur) : true;
+      return bubble ? (bubble.shown >= bubble.text.length && bubble.hold >= bubble.dur && (bubble.cut || !Voices.busy || bubble.hold > bubble.dur + 4)) : true;
     }
     if (s.move) {
       const a = actors[s.move.who];
@@ -490,7 +492,7 @@ const Cut = (() => {
           bubble.t -= per;
           bubble.shown++;
           const ch = bubble.text.charAt(bubble.shown - 1);
-          if (ch !== ' ' && bubble.shown % 2 === 0) Sfx.voice(VOICE[bubble.who] || 180);
+          if (ch !== ' ' && bubble.shown % 2 === 0 && !Voices.busy) Sfx.voice(VOICE[bubble.who] || 180);
         }
       } else {
         bubble.hold += dt;
@@ -567,7 +569,7 @@ const Cut = (() => {
   function tap() {
     if (!sc || !bubble) return false;
     if (bubble.shown < bubble.text.length) { bubble.shown = bubble.text.length; return true; }
-    bubble.hold = bubble.dur;
+    bubble.hold = bubble.dur; bubble.cut = true;
     return true;
   }
 

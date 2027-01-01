@@ -257,14 +257,14 @@ function drawFace(canvas, id, expr, t) {
   FACES.draw(g, { id, expr, t, facing: 1 });
 }
 function say(lines, then) { talk = { lines, i: 0, n: 0, t: 0, then }; $('talk').classList.remove('off'); $('pad').classList.add('off'); releaseAll(); showLine(); }
-function showLine() { const [who] = talk.lines[talk.i]; $('who').textContent = who === 'todd' ? 'Todd' : 'Sonya'; $('line').textContent = ''; talk.n = 0; }
+function showLine() { const [who] = talk.lines[talk.i]; $('who').textContent = who === 'todd' ? 'Todd' : 'Sonya'; $('line').textContent = ''; talk.n = 0; Voices.say(who, talk.lines[talk.i][2]); }
 function advance() {
   if (!talk || talk.t < 0.25) return;
   const text = talk.lines[talk.i][2];
   if (talk.n < text.length) { talk.n = text.length; $('line').textContent = text; return; }
   if (++talk.i < talk.lines.length) return showLine();
   const then = talk.then;
-  talk = null; $('talk').classList.add('off'); $('pad').classList.remove('off');
+  talk = null; Voices.stop(); $('talk').classList.add('off'); $('pad').classList.remove('off');
   if (then) then();
 }
 function stepTalk(dt) {
@@ -272,7 +272,7 @@ function stepTalk(dt) {
   const [who, expr, text] = talk.lines[talk.i];
   const n = Math.min(text.length, talk.n + dt * 42);
   if (Math.floor(n) !== Math.floor(talk.n) || n === text.length) {
-    if (Math.floor(n / 3) !== Math.floor(talk.n / 3)) Sfx.voice(who === 'todd' ? 130 : 230);
+    if (Math.floor(n / 3) !== Math.floor(talk.n / 3) && !Voices.busy) Sfx.voice(who === 'todd' ? 130 : 230);
     $('line').textContent = text.slice(0, Math.floor(n));
   }
   talk.n = n;
@@ -687,11 +687,11 @@ function begin() {
   mode = 'play'; refreshQuest(); drawFace($('myFace'), 'todd', 'determined', 1);
   banner("Todd's house");
 }
-$('play').addEventListener('click', begin);
+$('play').addEventListener('click', () => { begin(); Voices.cast('todd'); Voices.react('todd', 'pick'); });
 let muted = false;
 for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (!muted) play(v); }; }
 $('mute').addEventListener('click', () => {
-  muted = !muted; $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+  muted = !muted; $('mute').textContent = muted ? 'Sound off' : 'Sound on'; Voices.mute(muted);
   muted ? MUSIC.stop(0.2) : MUSIC.play(pets.some(e => e.quest) ? 'boss' : 'suburb-day');
 });
 const playMood = MUSIC.play;

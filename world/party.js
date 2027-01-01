@@ -25,6 +25,8 @@ const SAY = {
   champ: ['Your champion is {n}! Please carry them around the room.', '{n} wins Party Night! The prize is bragging until next time.'],
 };
 const say = (k, n) => pick(SAY[k]).replaceAll('{n}', n);
+// Out loud there are no names, except when the phone gets passed.
+const aloud = (k, line, n) => { const p = PARTY_LINES[k]; Voices.say('jerod', !p ? line : typeof p === 'function' ? p(n.replace('Super ', '')) : pick(p)); return line; };
 let P = null, exit = () => {};
 
 /* ------------------------------ the set ------------------------------ */
@@ -68,14 +70,14 @@ export function openParty(back) {
   const fresh = () => { [...grid.children].forEach((b, i) => { const n = picked.indexOf(FAMILY[i]); b.classList.toggle('on', n >= 0); b.lastChild.textContent = n >= 0 ? n + 1 : ''; }); $('partyGo').disabled = picked.length < 2; $('partyGo').textContent = picked.length < 2 ? 'Pick 2 or more' : `Start with ${picked.length}`; };
   for (const id of FAMILY) { const b = el('button'), c = document.createElement('canvas'); c.width = c.height = 96; drawFace(c, id, 'neutral', 1); b.append(c, el('span', nameOf(id)), el('i')); b.addEventListener('click', () => { const n = picked.indexOf(id); if (n >= 0) picked.splice(n, 1); else if (picked.length < 8) picked.push(id); Sfx.step(); fresh(); }); grid.append(b); }
   for (const n of [3, 5]) { const b = el('button', `${n} rounds`); b.classList.toggle('on', n === rounds); b.addEventListener('click', () => { rounds = n; [...seg.children].forEach(q => q.classList.toggle('on', q === b)); }); seg.append(b); }
-  card({ kicker: 'Party Night', title: 'Who is playing?', line: say('hello'), rows: [grid, seg], go: 'Start', quit: 'Back', next: () => { const games = LEVELS.filter(L => SCORE[L.key || L.id]).sort(() => Math.random() - 0.5).slice(0, rounds); P = { players: picked.map(id => ({ id, pts: 0, score: null })), games, round: 0, turn: 0 }; openScene(SET); pass(); } });
+  card({ kicker: 'Party Night', title: 'Who is playing?', line: aloud('hello', say('hello')), rows: [grid, seg], go: 'Start', quit: 'Back', next: () => { const games = LEVELS.filter(L => SCORE[L.key || L.id]).sort(() => Math.random() - 0.5).slice(0, rounds); P = { players: picked.map(id => ({ id, pts: 0, score: null })), games, round: 0, turn: 0 }; openScene(SET); pass(); } });
   fresh();
 }
 function pass() {
   const p = P.players[P.turn], L = P.games[P.round], n = nameOf(p.id), last = P.round === P.games.length - 1;
   const best = Math.max(0, ...P.players.map(q => q.score || 0)), touch = !matchMedia('(hover:hover) and (pointer:fine)').matches;
   const rows = [el('p', L.goal), el('p', touch ? L.tip : L.keysTip, 'dimmed')]; if (best && P.turn) rows.push(el('p', `To beat: ${best} ${SCORE[L.key || L.id][0]}`, 'gold'));
-  card({ kicker: `Round ${P.round + 1} of ${P.games.length}: ${L.title}${last ? ' (double points)' : ''}`, title: `Pass it to ${n}`, line: last && P.turn === 0 ? say('last') : say('pass', n), face: p.id, expr: 'determined', rows, go: 'Start my minute', next: () => play(L) });
+  card({ kicker: `Round ${P.round + 1} of ${P.games.length}: ${L.title}${last ? ' (double points)' : ''}`, title: `Pass it to ${n}`, line: last && P.turn === 0 ? aloud('last', say('last')) : aloud('pass', say('pass', n), n), face: p.id, expr: 'determined', rows, go: 'Start my minute', next: () => play(L) });
 }
 function play(L) {
   const me = P; setReferee({ time: TURN, quit: end, done: r => { if (P === me) scored(L, r); } }); openLevel(L);
@@ -86,7 +88,7 @@ function scored(L, r) {
   const k = !p.score ? 'zero' : best < 0 ? 'first' : p.score > best ? 'lead' : 'behind';
   openScene(SET); if (k === 'lead') Sfx.victory();
   const more = P.turn < P.players.length - 1;
-  card({ kicker: L.title, title: `${n}: ${p.score} ${unit}`, line: say(k, n), expr: k === 'lead' ? 'smug' : 'neutral', rows: r.n && r.left > 1 ? [el('p', `Finished early: +${Math.round(r.left)} for the time left`, 'gold')] : [], go: more ? `Pass to ${nameOf(P.players[P.turn + 1].id)}` : 'Round results', next: () => { if (more) { P.turn++; pass(); } else tally(L, unit); } });
+  card({ kicker: L.title, title: `${n}: ${p.score} ${unit}`, line: aloud(k, say(k, n)), expr: k === 'lead' ? 'smug' : 'neutral', rows: r.n && r.left > 1 ? [el('p', `Finished early: +${Math.round(r.left)} for the time left`, 'gold')] : [], go: more ? `Pass to ${nameOf(P.players[P.turn + 1].id)}` : 'Round results', next: () => { if (more) { P.turn++; pass(); } else tally(L, unit); } });
 }
 export function rank(players, mult) {   // first place gets one point per player, last gets one; ties share the better place
   for (const p of players) p.won = (players.length - players.filter(q => q.score > p.score).length) * mult;
@@ -98,6 +100,6 @@ function tally(L, unit) {
   openScene(SET);
   if (last) {
     const top = order.filter(p => p.pts === order[0].pts), names = top.map(p => nameOf(p.id)).join(' and '); Save.give(5); Sfx.victory(); MUSIC.sting('triumph');
-    card({ kicker: 'Party Night champion', title: `${names} ${top.length > 1 ? 'win' : 'wins'}!`, line: say('champ', names), face: top[0].id, rows: [...rows, el('p', '+5 stars to spend for playing', 'gold')], go: 'Play again', next: () => openParty(exit), quit: 'Done' });
-  } else card({ kicker: `After round ${P.round} of ${P.games.length}`, title: order.filter(p => p.pts === order[0].pts).length > 1 ? `${order.filter(p => p.pts === order[0].pts).length}-way tie for first` : `${nameOf(order[0].id)} leads`, line: say('round'), rows, go: 'Next round', next: () => { P.turn = 0; for (const p of P.players) p.score = null; pass(); } });
+    card({ kicker: 'Party Night champion', title: `${names} ${top.length > 1 ? 'win' : 'wins'}!`, line: aloud('champ', say('champ', names)), face: top[0].id, rows: [...rows, el('p', '+5 stars to spend for playing', 'gold')], go: 'Play again', next: () => openParty(exit), quit: 'Done' });
+  } else card({ kicker: `After round ${P.round} of ${P.games.length}`, title: order.filter(p => p.pts === order[0].pts).length > 1 ? `${order.filter(p => p.pts === order[0].pts).length}-way tie for first` : `${nameOf(order[0].id)} leads`, line: aloud('round', say('round')), rows, go: 'Next round', next: () => { P.turn = 0; for (const p of P.players) p.score = null; pass(); } });
 }

@@ -145,7 +145,7 @@ const TOWN = {
           else if (!foot && slow) { foot = true; T.seat(W.p, false); T.vx = T.vz = T.sp = 0; W.place(T.x + Math.cos(T.yaw) * 2.7, T.y, T.z - Math.sin(T.yaw) * 2.7, T.yaw); Sfx.jump(); }
           else Sfx.denied();
         }
-        if (I.cHit) { Sfx.coin(); G.pop(foot ? 'Hey y\'all!' : 'HONK HONK', b.x, b.y + (foot ? 2.5 : 4.5), b.z, 34, '#ffd24a'); for (const q of folk) if (Math.hypot(q.m.position.x - b.x, q.m.position.z - b.z) < 16) q.hop = 0.5; }
+        if (I.cHit) { Sfx.coin(); G.pop(foot ? 'Hey y\'all!' : 'HONK HONK', b.x, b.y + (foot ? 2.5 : 4.5), b.z, 34, '#ffd24a'); let near = null, nd = 16; for (const q of folk) { const d = Math.hypot(q.m.position.x - b.x, q.m.position.z - b.z); if (d < 16) q.hop = 0.5; if (d < nd) { nd = d; near = q; } } if (near && !Voices.busy) Voices.react(near.p.id, near.p.ok ? 'win' : 'pick'); }
         if (foot) { W.update(dt); keepFoot(); W.p.root.position.set(W.x, W.y, W.z); T.pose(dt); G.zoom = damp(G.zoom, 1, 5, dt); }
         else { const fly = T.y > town.ground(T.x, T.z) + 0.4; T.drive(dt, I.x, I.y, I.a, { ground: town.ground, keep: town.keep }); I.lookX = I.lookY = 0; if (fly) air += dt; else { if (air > 0.55) { G.pop(air > 1 ? 'HUGE AIR!' : 'Nice air!', T.x, 5, T.z, 36, '#ffd24a'); } air = 0; } T.camera(dt, { solids }); }
         G.label('a', foot ? 'Jump' : 'Jet'); G.label('b', near && slow ? 'Enter' : ride ? 'Drive' : foot ? '' : 'Hop out'); G.label('c', foot ? 'Wave' : 'Honk'); G.dim('a', !foot && T.pressure < 2);

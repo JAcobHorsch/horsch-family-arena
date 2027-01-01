@@ -41,7 +41,7 @@ function row(label, tier, does, n, cost, maxed, go, locked) {
 }
 function buy(id, t) {
   if (!Save.buy(id, t)) { Sfx.denied(); return; }
-  if (t === 'form') { Sfx.ascend(); MUSIC.sting('triumph'); reveal(id); return; }
+  if (t === 'form') { Sfx.ascend(); MUSIC.sting('triumph'); setTimeout(() => Voices.react(id, 'form'), 900); reveal(id); return; }
   Sfx.buy(); draw();
 }
 let reveal = () => {};

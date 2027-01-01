@@ -46,7 +46,7 @@ function fillStrip() {
   $('strip').replaceChildren(...CAST.map((L, i) => {
     const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'), s = document.createElement('div');
     c.width = c.height = 104; drawFace(c, L.id, 'neutral', 1); n.textContent = nameOf(L.id); s.className = 'stars'; if (L.levels.length > 1) s.textContent = `${earned(L)} of ${L.levels.length * 3}`; else s.innerHTML = starHtml(earned(L));
-    b.append(c, n, s); b.addEventListener('click', () => (i === at ? enter(chosen()) : select(i)));
+    b.append(c, n, s); b.addEventListener('click', () => { if (i === at) return enter(chosen()); select(i); Voices.react(L.id, 'pick'); });
     return b;
   }));
   $('total').textContent = `${ALL.reduce((n, L) => n + stars(keyOf(L)), 0)} of ${ALL.length * 3} stars`;

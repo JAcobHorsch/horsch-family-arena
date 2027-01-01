@@ -58,7 +58,7 @@ function draw() {
   $('stGo').classList.toggle('off', !host && !note); $('stGo').textContent = note ? 'Try again' : 'Start'; $('stGo').disabled = !note && (n < 2 || playing);
   $('stLocal').classList.toggle('off', !host && !note); $('stJoin').classList.toggle('off', !(host && n < 2));
 }
-for (const id of FAMILY) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 80; drawFace(c, id, 'neutral', 1); b.append(c); b.setAttribute('aria-label', `Play as ${nameOf(id)}`); b.addEventListener('click', () => { if (!room || !players[me]) return; Sfx.step(); Save.who = id; if (room.host) { players[me] = { who: id, form: form(id) }; share(); } else room.send({ k: 'who', who: id, form: form(id) }); }); $('stFaces').append(b); }
+for (const id of FAMILY) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 80; drawFace(c, id, 'neutral', 1); b.append(c); b.setAttribute('aria-label', `Play as ${nameOf(id)}`); b.addEventListener('click', () => { if (!room || !players[me]) return; Sfx.step(); Voices.react(id, 'pick'); Save.who = id; if (room.host) { players[me] = { who: id, form: form(id) }; share(); } else room.send({ k: 'who', who: id, form: form(id) }); }); $('stFaces').append(b); }
 function lobby() { crew = null; setCrew(null); openScene(SET); openSheet('station'); draw(); }
 
 /* ------------------------------ host ------------------------------ */

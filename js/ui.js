@@ -109,7 +109,7 @@ const UI = (() => {
         ${locked ? '<div class="lock-veil"><span>🔒</span><b>Win their chapter<br>in Campaign</b></div>' : ''}`;
       card.addEventListener('click', () => {
         if (locked) { Sfx.denied(); return; }
-        Sfx.buy(); show(null); Game.startLevel(c.id);
+        Sfx.buy(); show(null); Game.startLevel(c.id); Voices.react(c.id, 'pick');
       });
       grid.appendChild(card);
       Game.drawPortrait(card.querySelector('canvas'), c, u.ascended);
@@ -181,7 +181,7 @@ const UI = (() => {
         if (Save.data.money < ASCEND_COST) { Sfx.denied(); return; }
         Save.data.money -= ASCEND_COST;
         u.ascended = true;
-        Save.write(); Sfx.ascend(); buildShop();
+        Save.write(); Sfx.ascend(); Voices.react(c.id, 'form'); buildShop();
       });
     } else {
       asc.innerHTML = `<h3>★ ASCENSION ★</h3>

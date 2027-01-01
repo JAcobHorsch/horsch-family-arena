@@ -60,7 +60,7 @@ export default {
     function tag(m, quiet) {
       if (G.mode !== 'play' && !quiet) return; if (m === cur) return; if (m.out > 0) { Sfx.denied(); return; }
       if (cur) { cur.hp = P.hp; G.scene.remove(cur.q.root); cur.fan.visible = true; }
-      cur = m; P.p = m.q; m.q.rig.rotation.set(0, 0, 0); G.scene.add(m.q.root); m.fan.visible = false; P.U = m.u; P.max = m.max; P.hp = m.hp; P.h = 1.75 * m.q.size; P.swing = 0; P.safe = Math.max(P.safe, 0.5); P.calm = 0;
+      cur = m; Voices.cast(m.id); P.p = m.q; m.q.rig.rotation.set(0, 0, 0); G.scene.add(m.q.root); m.fan.visible = false; P.U = m.u; P.max = m.max; P.hp = m.hp; P.h = 1.75 * m.q.size; P.swing = 0; P.safe = Math.max(P.safe, 0.5); P.calm = 0;
       if (!quiet) { Sfx.jump(); G.burst(P.x, 1, P.z, 18, [COLORS[m.id], '#fff'], 5, 0.18); G.pop(nameOf(m.id) + '!', P.x, 3, P.z, 32, COLORS[m.id]); }
     }
     const { b: boss, jaw, arms } = makeBoss(); G.scene.add(boss);

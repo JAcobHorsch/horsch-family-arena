@@ -37,12 +37,12 @@ export const stars = Save.best;
 
 /* ------------------------------ sound ------------------------------ */
 
-let muted = false;
+let muted = false, chatter = 0;
 for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (!muted) play(v); }; }
 let mood = null;
 export function music(m) { mood = m; if (muted) return; if (m) MUSIC.play(m); else MUSIC.stop(0.4); }
 $('mute').addEventListener('click', () => {
-  muted = !muted; $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+  muted = !muted; $('mute').textContent = muted ? 'Sound off' : 'Sound on'; Voices.mute(muted);
   if (muted) MUSIC.stop(0.2); else if (mood) MUSIC.play(mood);
 });
 
@@ -406,7 +406,7 @@ export function leave() { if (G.mode === 'menu' && level && level.close) level.c
 // A referee times the next level and takes its result instead of the star bank: { time, done({ n, left }), quit() }.
 export function setReferee(r) { referee = r; if (!r) $('clock').textContent = ''; }
 export function openHub() {
-  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; G.mode = 'hub'; run = hub.build(G);
+  releaseAll(); Voices.stop(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; G.mode = 'hub'; run = hub.build(G);
   for (const e of document.querySelectorAll('.sheet, #hud, #team, #map')) e.classList.add('off');
   show('hub', true); music('campaign-map');
 }
@@ -425,13 +425,14 @@ export function openLevel(L) {
   $('hudName').textContent = L.title; $('quit').textContent = L.town ? 'Menu' : referee ? 'Quit' : home ? 'Town' : 'Levels'; $('introBack').textContent = $('resHub').textContent = home ? 'Town' : 'Levels';
   // a level played with other phones goes back to their shared lobby, and only the host can start another
   if (L.room) $('quit').textContent = 'Leave'; show('resAgain', !L.room); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Back to the station' : 'Next';
-  if (L.town || referee) startPlay(); else show('intro', true);
+  Voices.stop(); Voices.cast(L.town ? null : L.id); chatter = 25;
+  if (L.town || referee) startPlay(); else { show('intro', true); Voices.say(L.id, L.line.replace(/"/g, '')); }
 }
 // Puts a sheet over the running level (or a scene built just for it) and stops play until resume().
 export function openSheet(id) { releaseAll(); for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); show(id, true); G.mode = 'menu'; }
 export function resume() { for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); input.aHit = input.bHit = input.cHit = false; G.mode = 'play'; }
 export function openScene(L) {
-  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER;
+  releaseAll(); Voices.cast(null); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER;
   for (const e of document.querySelectorAll('.sheet, #hud, #hub, #team, #map')) e.classList.add('off');
   run = L.build(G); music(L.music || 'campaign-map');
 }
@@ -440,7 +441,7 @@ function finish(n, text, extra) {
   if (G.mode !== 'play') return;
   G.mode = 'over'; releaseAll();
   if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
-  let pay = 0;
+  let pay = 0; const mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
   if (n) { pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
   const done = level;
   setTimeout(() => {
@@ -475,6 +476,8 @@ export function tick(raw) {
     readInput(raw);
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); }
     if (run && G.mode === 'play') run.update(dt, G.time);
+    // not every level has hits or special moves, so now and then they just say something
+    if ((chatter -= raw) < 0) { chatter = 30; Voices.grunt('power', 9); }
     if (referee && G.mode === 'play') { referee.time -= raw; $('clock').textContent = Math.max(0, Math.ceil(referee.time)); $('clock').classList.toggle('late', referee.time < 10); if (referee.time <= 0) { G.banner('Time!'); finish(0, ''); } }
     input.tab = 0; input.aHit = input.bHit = input.cHit = false; input.lookX = input.lookY = 0;
   } else if (G.mode === 'hub') run.update(dt, G.time);

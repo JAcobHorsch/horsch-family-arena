@@ -116,6 +116,7 @@ const Game = (() => {
     const upg = Save.upg(charId);
     const stats = computeStats(cdef, upg);
     lastCharId = charId;
+    Voices.cast(charId);
     plan = camPlan || levelPlan(Save.data.level);
     theme = camPlan ? camPlan.world.theme : themeFor(Save.data.level);
 
@@ -234,13 +235,13 @@ const Game = (() => {
       ensureBounty();
     }
     setBanner('VICTORY', sub, 2.0);
-    Sfx.victory();
+    Sfx.victory(); Voices.react(lastCharId, 'win');
     for (const c of coins) c.magnet = true; // vacuum the rest
   }
   function loseLevel() {
     mode = 'defeat'; timeScale = 0.4; endTimer = 1.6; endFired = false;
     setBanner('DEFEATED', '', 1.6);
-    Sfx.die();
+    Sfx.die(); Voices.react(lastCharId, 'lose');
     burst(player.x, player.y - 50, player.cdef.color, 30, 380);
   }
 
