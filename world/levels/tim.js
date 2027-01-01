@@ -12,6 +12,7 @@ export default {
   keysTip: 'WASD to move, drag to aim, hold Space to spray, K for a power blast.',
   controls: { stick: true, look: true, a: 'Spray', b: 'Blast' },
   build() {
+    const U = G.up;
     G.sky({ top: '#0c1030', hor: '#5a2a4a', hemiTop: '#8a90d0', hemiBot: '#6a3a2a', hemi: 1.5, sun: 1.1, sunColor: '#a8b8ff', dir: [14, 30, 20], fog: [45, 140], stars: 500, shadow: 24 });
     const R = seeded(71), g = new Mold();
     g.box(0, -0.25, 0, 120, 0.5, 90, '#2c2e3c').box(0, 0.06, -9.5, 64, 0.14, 7, '#5c6070').box(0, 0.06, 13, 64, 0.14, 6, '#5c6070'); for (let x = -30; x < 31; x += 4) g.box(x, 0.015, 2, 2, 0.03, 0.2, '#ffd24a');
@@ -41,22 +42,22 @@ export default {
     let dmg = 0, saved = 0, lost = 0, next = 9, who = null, line = 0, tank = 100, flare = 16, time = 0, acc = 0, put = 0;
     const shoot = (sp, j) => { const d = drops[wi]; Object.assign(d, { x: nz.x, y: nz.y, z: nz.z, vx: aimD.x * sp + rand(-j, j), vy: aimD.y * sp + rand(-j, j), vz: aimD.z * sp + rand(-j, j), l: 1.7, p: j > 1 ? 1.6 : 1 }); wi = (wi + 1) % WN; };
     return {
-      state: { T, wins, get who() { return who; }, get dmg() { return dmg; }, get saved() { return saved; }, get time() { return time; } },
+      state: { T, wins, get put() { return put; }, get who() { return who; }, get dmg() { return dmg; }, get saved() { return saved; }, get time() { return time; } },
       update(dt, t) {
         const I = G.in; time += dt; T.update(dt, { noJump: true, speed: I.a ? 0.65 : 1 }); T.x = clamp(T.x, -28, 28); T.z = clamp(T.z, -11.5, 7.4);
         T.yaw = T.camYaw; const el = clamp(-T.pitch + 0.2, -0.35, 1.15);
         aimD.set(Math.sin(T.camYaw) * Math.cos(el), Math.sin(el), Math.cos(T.camYaw) * Math.cos(el)); nz.set(T.x, 1.15, T.z).addScaledVector(aimD, 0.55); noz.position.copy(nz); noz.lookAt(nz.x + aimD.x, nz.y + aimD.y, nz.z + aimD.z);
         T.pose = { set: { ar: -1.35 - el * 0.9, al: -1.35 - el * 0.9, arz: 0.28, alz: -0.28, tx: I.a ? -0.12 : 0.05 } };
-        if (I.a) { acc += dt * 75; while (acc > 1) { acc--; shoot(25, 0.55); } if (Math.random() < 0.15) Sfx.step(); }
-        if (I.bHit) { if (tank >= 35) { tank -= 35; Sfx.special(); G.shake(0.35); for (let i = 0; i < 90; i++) shoot(24, 3.4); T.vx -= aimD.x * 7; T.vz -= aimD.z * 7; } else Sfx.denied(); } tank = Math.min(100, tank + dt * 6); G.dim('b', tank < 35);
+        if (I.a) { acc += dt * 75; while (acc > 1) { acc--; shoot(25 + U.r * 1.2, 0.55); } if (Math.random() < 0.15) Sfx.step(); }
+        if (I.bHit) { if (tank >= 35) { tank -= 35 - U.s * 2.5; Sfx.special(); G.shake(0.35); for (let i = 0; i < 90; i++) shoot(24, 3.4); T.vx -= aimD.x * 7; T.vz -= aimD.z * 7; } else Sfx.denied(); } tank = Math.min(100, tank + dt * 6); G.dim('b', tank < 35);
         for (let i = 0; i < WN; i++) {
           const d = drops[i]; if (d.l <= 0) continue; d.l -= dt; d.vy -= 11 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; let hit = d.y < 0.05;
-          if (d.z < -12.8) { hit = true; for (const w of wins) if (Math.abs(d.x - w.x) < 1.35 && Math.abs(d.y - w.y) < 1.45) { if (w.heat > 0) { w.heat -= 0.021 * d.p; w.wet = 3; if (w.heat <= 0) { w.heat = 0; w.wet = 9; put++; Sfx.coin(); G.pop('Psssh!', w.x, w.y + 0.5, -12, 26, '#8fe0ff'); G.burst(w.x, w.y, -12.4, 12, ['#fff', '#c8d8e8'], 3, 0.3, -3); } } else w.wet = Math.max(w.wet, 5); } }
+          if (d.z < -12.8) { hit = true; for (const w of wins) if (Math.abs(d.x - w.x) < 1.35 && Math.abs(d.y - w.y) < 1.45) { if (w.heat > 0) { w.heat -= 0.021 * d.p * (1 + U.w * 0.1); w.wet = 3; if (w.heat <= 0) { w.heat = 0; w.wet = 9; put++; Sfx.coin(); G.pop('Psssh!', w.x, w.y + 0.5, -12, 26, '#8fe0ff'); G.burst(w.x, w.y, -12.4, 12, ['#fff', '#c8d8e8'], 3, 0.3, -3); } } else w.wet = Math.max(w.wet, 5); } }
           if (hit || d.l <= 0) { d.l = 0; water.hide(i); if (Math.random() < 0.25) G.burst(d.x, Math.max(0.05, d.y), d.z + 0.1, 1, ['#8fe0ff', '#fff'], 2, 0.08); } else water.set(i, d.x, d.y, d.z, Math.atan2(-d.vy, Math.hypot(d.vx, d.vz)), Math.atan2(d.vx, d.vz), 0, 1, 1, 2.6);
         }
         let burning = 0, hot = [];
         wins.forEach((w, i) => {
-          w.wet -= dt; if (w.heat > 0) { burning++; hot.push(w); w.heat = Math.min(1, w.heat + dt * (w.wet > 2.5 ? 0 : 0.035)); w.char = Math.min(1, w.char + dt * 0.05); dmg += dt * w.heat * 0.11;
+          w.wet -= dt; if (w.heat > 0) { burning++; hot.push(w); w.heat = Math.min(1, w.heat + dt * (w.wet > 2.5 ? 0 : 0.035)); w.char = Math.min(1, w.char + dt * 0.05); dmg += dt * w.heat * 0.11 * (1 - U.a * 0.06);
             if (w.heat > 0.75 && Math.random() < dt * 0.045) { const n = wins.filter(o => o.heat <= 0 && o.wet <= 0 && Math.hypot(o.x - w.x, o.y - w.y) < 5); if (n.length) { n[Math.floor(rand(0, n.length))].heat = 0.15; } } if (Math.random() < dt * 1.5) { const s = sm[smi]; Object.assign(s, { x: w.x, y: w.y + 1, z: -12, l: 4, r: rand(0.5, 1) }); smi = (smi + 1) % 60; } }
           for (let k = 0; k < 4; k++) { const n = i * 4 + k; if (w.heat > 0.02) { const s = (0.45 + w.heat) * (k === 3 ? 0.55 : 0.85) * (0.8 + 0.3 * Math.sin(t * 13 + n * 2)); fm.set(n, w.x + (k - 1) * 0.45 * (k < 3 ? 1 : 0), w.y - 0.85, -12.55 + (k === 3 ? 0.25 : 0), Math.sin(t * 9 + n) * 0.15, 0, Math.sin(t * 7 + n) * 0.22, s, s * 1.5, s); fm.tint(n, k === 3 ? '#fff0a0' : k === 1 ? '#ffb02c' : '#ff5a1c'); w.lit = true; } else if (w.lit) fm.hide(n); } if (w.heat <= 0) w.lit = false; if (w.char > 0) soot.set(i, w.x, w.y + 0.7, -12.78, 0, 0, 0, w.char, w.char * 1.3, 1);
         });

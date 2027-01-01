@@ -1,11 +1,14 @@
 // Level select: the whole family lined up on a stage.
 import * as THREE from 'three';
 import { Mold, matWorld } from './art.js';
-import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, stars, boot } from './engine.js';
-import { LEVELS } from './levels/index.js';
+import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, stars, boot, leave } from './engine.js';
+import { LEVELS, ALL, COOP, REUNION } from './levels/index.js';
+import { Save } from './save.js';
+import { COLORS, nameOf, arena } from './cast.js';
+import { openTown, townSpot, REUNION_STARS } from './town.js';
+import { openShop, onForm } from './shop.js';
+import { openParty } from './party.js';
 
-const NAMES = { todd: 'Super Todd' };
-const nameOf = id => NAMES[id] || id[0].toUpperCase() + id.slice(1);
 // one pedestal per person; some people have several levels
 const CAST = [...new Set(LEVELS.map(L => L.id))].map(id => ({ id, levels: LEVELS.filter(L => L.id === id), sub: 0 }));
 const keyOf = L => L.key || L.id;
@@ -44,10 +47,10 @@ function fillStrip() {
     b.append(c, n, s); b.addEventListener('click', () => (i === at ? enter(chosen()) : select(i)));
     return b;
   }));
-  $('total').textContent = `${LEVELS.reduce((n, L) => n + stars(keyOf(L)), 0)} of ${LEVELS.length * 3} stars`;
+  $('total').textContent = `${ALL.reduce((n, L) => n + stars(keyOf(L)), 0)} of ${ALL.length * 3} stars`;
+  const n = LEVELS.reduce((k, L) => k + stars(keyOf(L)), 0); $('goReunion').textContent = n >= REUNION_STARS ? 'Reunion' : `Reunion ${n}/${REUNION_STARS}`; $('goReunion').disabled = n < REUNION_STARS; $('goShop').textContent = `Upgrades (${Save.bank})`;
 }
 
-const COLORS = { todd: '#e8524a', sonya: '#e84a92', jordan: '#e8784a', jerod: '#e8c84a', jacob: '#4ae86a', samantha: '#4ae8b2', cassandra: '#4adbe8', erika: '#4a86e8', levi: '#8a4ae8', ronathon: '#c24ae8', tim: '#c9a86a', myah: '#e84ad0', isla: '#f2a3c2', hayes: '#5c4ae8', addi: '#9fdcff', brooks: '#37b34a', dayne: '#b0b6c4' };
 const GAP = 3.1;
 setHub({
   build() {
@@ -89,7 +92,7 @@ setHub({
       },
     };
   },
-  next(L) { const N = LEVELS[(LEVELS.indexOf(L) + 1) % LEVELS.length], i = CAST.findIndex(c => c.id === N.id); CAST[i].sub = CAST[i].levels.indexOf(N); select(i, true); if (N.page) openHub(); else openLevel(N); },
+  next(L) { if (!LEVELS.includes(L)) { leave(); return; } const N = LEVELS[(LEVELS.indexOf(L) + 1) % LEVELS.length], i = CAST.findIndex(c => c.id === N.id); CAST[i].sub = CAST[i].levels.indexOf(N); select(i, true); if (N.page) openHub(); else openLevel(N); },
 });
 $('pickPlay').addEventListener('click', () => enter(chosen()));
 const view = $('view');
@@ -102,5 +105,13 @@ addEventListener('keydown', e => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') select(at - 1);
   if (e.code === 'Enter' && document.activeElement === document.body) enter(chosen());
 });
-window.WORLD.levels = LEVELS;
-openHub(); boot();
+const jump = id => { const i = CAST.findIndex(c => c.id === id); if (i >= 0) select(i, true); };
+$('goTown').addEventListener('click', () => { Save.who = CAST[at].id; openTown(townSpot()); });
+$('goParty').addEventListener('click', () => openParty(openHub));
+$('goCoop').addEventListener('click', () => openLevel(COOP));
+$('goReunion').addEventListener('click', () => openLevel(REUNION));
+$('goShop').addEventListener('click', () => openShop(CAST[at].id, openHub));
+// a final form gets its own curtain call
+onForm(id => { at = CAST.findIndex(c => c.id === id); openHub(); G.banner(arena(id).finalForm.name); for (let k = 0; k < 4; k++) setTimeout(() => G.mode === 'hub' && G.burst(at * GAP + G.rand(-1, 1), 2.5, 0.5, 40, ['#ffd24a', '#fff', COLORS[id]], 6, 0.16), k * 300); });
+Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION }, openTown, openParty, openShop, Save, jump });
+if (location.hash === '#levels') openHub(); else openTown(); boot();

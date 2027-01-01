@@ -13,6 +13,7 @@ export default {
   keysTip: 'A and D steer all the way around the pipe. J to whack clogs, Space to jump the low pipes.',
   controls: { stick: true, a: 'Whack', b: 'Jump', keys: KEYS },
   build() {
+    const U = G.up;
     G.sky({ top: '#0b2a26', hor: '#14524c', hemi: 2.1, hemiTop: '#bff2e2', hemiBot: '#3a7a5a', sun: 0.5, shadow: 0, fog: [24, 125] });
     const R = seeded(77), pts = []; let x = 0, y = 0, z = 0, yaw = 0, pit = -0.15;
     for (let i = 0; i < 46; i++) { pts.push(new THREE.Vector3(x, y, z)); const k = i < 2 ? 0 : 1; yaw += (Math.sin(i * 0.9) * 0.34 + (R() - 0.5) * 0.3) * k; pit = clamp(-0.28 + Math.sin(i * 0.62) * 0.42, -0.85, 0.15) * k; x += Math.sin(yaw) * Math.cos(pit) * 36; z += Math.cos(yaw) * Math.cos(pit) * 36; y += Math.sin(pit) * 36; }
@@ -54,7 +55,7 @@ export default {
 
     const J = G.person('jacob'), board = new THREE.Group(); J.root.matrixAutoUpdate = board.matrixAutoUpdate = false; G.scene.add(board); { const m = new Mold().rod(0, 0.1, 0, 1.05, 1.1, 0.16, '#6a6f7e'); for (let i = -2; i < 3; i++) m.box(i * 0.36, 0.2, 0, 0.12, 0.06, 1.5, '#9aa0b0'); board.add(m.mesh(matWorld)); }
     const lamp = new THREE.PointLight('#fff2c8', 90, 40, 1.6); G.scene.add(lamp);
-    let s = 6, th = low(6), vt = 0, h = 0, vh = 0, sp = 20, hearts = 5, safe = 0, sw = 0, swT = 1, got = 0, smash = 0, camTh = th, boost = 0, hurt = 0; const cp = new THREE.Vector3(), cl = new THREE.Vector3(), cu = new THREE.Vector3();
+    let s = 6, th = low(6), vt = 0, h = 0, vh = 0, sp = 20, hearts = 5 + Math.floor(U.a / 2), safe = 0, sw = 0, swT = 1, got = 0, smash = 0, camTh = th, boost = 0, hurt = 0; const cp = new THREE.Vector3(), cl = new THREE.Vector3(), cu = new THREE.Vector3();
     const ouch = text => { if (safe > 0) return; hearts--; safe = 1.4; hurt = 0.4; sp *= 0.5; Sfx.hurt(); G.shake(0.5); G.flash(); at(s + 4, th, 2, o); G.pop(text, o.x, o.y, o.z, 34, '#ff9a8a'); };
     return {
       state: { things, golds, low, L, get dir() { return -sgn(); }, get s() { return s; }, get th() { return th; }, get h() { return h; }, get hearts() { return hearts; }, get got() { return got; } },
@@ -67,13 +68,13 @@ export default {
         for (const q of things) {
           if (!q.on) continue; const ds = q.s - s, dth = Math.abs(wrap(q.th - th)) * R0; if (ds < -4) { q.on = false; continue; } if (ds > 10) continue;
           if (q.k === 'clog') {
-            if (swT < 0.8 && ds < 6.5 && ds > -1.5 && dth < 3.3) { q.on = false; CI.setMatrixAt(q.i, M.makeScale(0, 0, 0)); CI.instanceMatrix.needsUpdate = true; smash++; at(q.s, q.th, 1, o); G.burst(o.x, o.y, o.z, 26, SLIME, 9, 0.35, 0); G.pop(['Plunk!', 'Splunk!', 'KA-PLUNGE!', 'Gloop!'][smash % 4], o.x, o.y, o.z, 36, '#ffd24a'); Sfx.heavy(); G.shake(0.25); G.slow(0.05, 0.2); }
+            if (swT < 0.8 && ds < 6.5 && ds > -1.5 && dth < 3.3 + U.w * 0.2) { q.on = false; CI.setMatrixAt(q.i, M.makeScale(0, 0, 0)); CI.instanceMatrix.needsUpdate = true; smash++; at(q.s, q.th, 1, o); G.burst(o.x, o.y, o.z, 26, SLIME, 9, 0.35, 0); G.pop(['Plunk!', 'Splunk!', 'KA-PLUNGE!', 'Gloop!'][smash % 4], o.x, o.y, o.z, 36, '#ffd24a'); Sfx.heavy(); G.shake(0.25); G.slow(0.05, 0.2); }
             else if (Math.abs(ds) < 1.1 && dth < 1.7 && h < 1.9) { q.on = false; ouch('Glorp!'); }
           } else if (q.k === 'grate') { if (Math.abs(ds) < 0.8 && Math.abs(wrap(q.th - th)) < q.half - 0.06) { q.on = false; ouch('Clang!'); } }
           else if (q.k === 'pipe') { if (Math.abs(ds) < 0.8 && h < 0.75) { q.on = false; ouch('Bonk!'); } }
-          else if (Math.abs(ds) < 3.5 && dth < 2.2 && h < 1) { q.on = false; boost = 1.5; Sfx.special(); G.banner('Pressure!'); }
+          else if (Math.abs(ds) < 3.5 && dth < 2.2 && h < 1) { q.on = false; boost = 1.5 + U.s * 0.15; Sfx.special(); G.banner('Pressure!'); }
         }
-        golds.forEach((q, i) => { const ds = q.s - s; if (q.on && ds > -6 && ds < 95) { if (Math.abs(ds) < 1.6 && Math.abs(wrap(q.th - th)) * R0 < 1.9 && Math.abs((q.h || 1) - h - 0.9) < 1.7) { q.on = false; got++; Sfx.coin(); WI.setMatrixAt(i, M.makeScale(0, 0, 0)); return; } M.makeRotationY(t * 3 + i); const m2 = M.clone(); WI.setMatrixAt(i, frame(q.s, q.th, q.h || 1, 1.25).multiply(m2)); } else WI.setMatrixAt(i, M.makeScale(0, 0, 0)); }); WI.instanceMatrix.needsUpdate = true;
+        golds.forEach((q, i) => { const ds = q.s - s; if (q.on && ds > -6 && ds < 95) { if (Math.abs(ds) < 1.6 && Math.abs(wrap(q.th - th)) * R0 < 1.9 + U.r * 0.2 && Math.abs((q.h || 1) - h - 0.9) < 1.7) { q.on = false; got++; Sfx.coin(); WI.setMatrixAt(i, M.makeScale(0, 0, 0)); return; } M.makeRotationY(t * 3 + i); const m2 = M.clone(); WI.setMatrixAt(i, frame(q.s, q.th, q.h || 1, 1.25).multiply(m2)); } else WI.setMatrixAt(i, M.makeScale(0, 0, 0)); }); WI.instanceMatrix.needsUpdate = true;
         // rider
         J.pose(dt, t, { speed: 0, swing: swT < 1 ? sw : 0, swingT: Math.min(1, swT), spikeT: -1, hurt, air: h > 0.5, vy: vh, set: swT < 1 || h > 0.5 || hurt > 0 ? undefined : { lr: 0.55, ll: -0.65, sr: 0.5, sl: 0.6, hipY: 0.72, tx: 0.25, arz: -1, alz: 1.1, ar: 0.2, al: -0.3, tz: vt * 0.12 } });
         board.matrix.copy(frame(s, th, h)); board.matrixWorldNeedsUpdate = true; J.root.matrix.copy(frame(s, th, h + 0.2)); J.root.matrixWorldNeedsUpdate = true; J.root.visible = safe <= 0 || Math.sin(t * 42) > -0.3;

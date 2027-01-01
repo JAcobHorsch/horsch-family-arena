@@ -11,6 +11,7 @@ export default {
   keysTip: 'WASD to stomp, drag to look, Space to smash, K for needles.',
   controls: { stick: true, look: true, a: 'Smash', b: 'Needles' },
   build() {
+    const U = G.up;
     G.sky({ top: '#6ec6f0', hor: '#ffd6e8', fog: [40, 120], clouds: 50, cloudTint: '#ffc9e0', shadow: 24 });
     const R = seeded(11), N = 9, GAP = 5.2, half = (N * GAP) / 2, CANDY = ['#ff9ac2', '#9fe0d0', '#ffe08a', '#c9a8f0', '#ffb48a', '#a8d4ff'];
     const g = new Mold();
@@ -77,14 +78,14 @@ export default {
         if (swing) {
           swingT += dt / (swing === 3 ? 0.5 : 0.36);
           if (!struck && swingT > 0.36) {
-            struck = true; const big = swing === 3, r = big ? 3.1 : 1.9, fx = T.x + Math.sin(T.yaw) * (big ? 0.8 : 1.3), fz = T.z + Math.cos(T.yaw) * (big ? 0.8 : 1.3);
+            struck = true; const big = swing === 3, r = (big ? 3.1 : 1.9) + U.w * 0.1, fx = T.x + Math.sin(T.yaw) * (big ? 0.8 : 1.3), fz = T.z + Math.cos(T.yaw) * (big ? 0.8 : 1.3);
             for (const b of bld) if (!b.off && Math.hypot(clamp(fx, b.x - b.w / 2, b.x + b.w / 2) - fx, clamp(fz, b.z - b.d / 2, b.z + b.d / 2) - fz) < r - 0.7) hit(b, big ? 2 : 1);
             if (big) { Sfx.stomp(); G.shake(0.4); G.burst(fx, 0.1, fz, 16, ['#f4e4ea', '#c9a8b8'], 6, 0.2); }
           }
           if (swingT >= 1) swing = 0;
         }
         if (I.bHit) {
-          if (sugar > 22 && needle <= 0) { sugar -= 10; needle = 0.5; Sfx.special(); G.shake(0.3); G.pop('DIABETES CRY!', T.x, 2.6, T.z, 34, '#bff4ff'); for (const b of bld) if (Math.hypot(b.x - T.x, b.z - T.z) < 6.2) hit(b, 2); for (const h of helis) if (h.up) { h.up = false; h.back = 9; G.burst(h.m.position.x, h.m.position.y, h.m.position.z, 14, ['#ffd24a', '#ff7a2c', '#5c4ae8'], 5, 0.2); } }
+          if (sugar > 22 && needle <= 0) { sugar -= 10 - U.s * 0.9; needle = 0.5; Sfx.special(); G.shake(0.3); G.pop('DIABETES CRY!', T.x, 2.6, T.z, 34, '#bff4ff'); for (const b of bld) if (Math.hypot(b.x - T.x, b.z - T.z) < 6.2 * (1 + U.r * 0.07)) hit(b, 2); for (const h of helis) if (h.up) { h.up = false; h.back = 9; G.burst(h.m.position.x, h.m.position.y, h.m.position.z, 14, ['#ffd24a', '#ff7a2c', '#5c4ae8'], 5, 0.2); } }
           else Sfx.denied();
         }
         needle -= dt;
@@ -116,7 +117,7 @@ export default {
         });
         for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (Math.hypot(s.x - T.x, s.z - T.z) < 0.4) { s.life = 0; sugar -= 3; Sfx.step(); G.burst(s.x, s.y, s.z, 6, ['#fff'], 2, 0.13); } if (s.life <= 0) shots.splice(i, 1); }
         for (let i = 0; i < 20; i++) { const s = shots[i]; if (s) marsh.set(i, s.x, s.y, s.z, t * 9, 0, t * 5); else marsh.hide(i); }
-        sugar -= dt * (2.4 + down * 0.012);
+        sugar -= dt * (2.4 + down * 0.012) * (1 - U.a * 0.05);
         G.bar(sugar / 100, sugar < 25 ? 'Sugar: CRASHING' : 'Sugar', sugar < 25 ? '#ff5a3c' : '#ff7ab0'); G.dim('b', sugar <= 22);
         G.stat(`${down} of ${bld.length}\nsmashed`);
         if (sugar <= 0) {

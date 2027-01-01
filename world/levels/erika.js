@@ -11,8 +11,9 @@ export default {
   keysTip: 'WASD to move, drag to look, Space to jump. When you see GURGLE, hold K to clench.',
   controls: { stick: true, look: true, a: 'Jump', b: 'Clench' },
   build() {
+    const U = G.up;
     G.sky({ top: '#7ab8f0', hor: '#ffe4f0', bot: '#9ad8f0', fog: [45, 150], clouds: -30, cloudTint: '#dff4ff', shadow: 22 });
-    const E = new Walker('erika', { speed: 5.3, jump: 8.6, dist: 7.2, pitch: 0.42, auto: 0.7 });
+    const E = new Walker('erika', { speed: 5.3 * (1 + U.r * 0.025), jump: 8.6, dist: 7.2, pitch: 0.42, auto: 0.7 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7fd0ee' })); water.position.y = -9; G.scene.add(water);
     const sud = new Mold(); for (let i = 0; i < 260; i++) sud.ball(rand(-45, 45), -9, rand(-20, 190), rand(0.6, 2.6), i % 3 ? '#ffffff' : '#e8f6ff', { s: [1, 0.6, 1] }); G.add(sud, matWorld, false);
     const ducks = [0, 1, 2, 3, 4, 5].map(i => { const d = G.add(new Mold().ball(0, 0.6, 0, 1.5, '#ffd24a', { s: [1, 0.7, 1.3] }).ball(0, 2, 0.9, 0.95, '#ffd24a').cone(0, 1.9, 2, 0.4, 0.8, '#ff8a2a', { rx: Math.PI / 2 }).ball(-0.4, 2.3, 1.6, 0.14, '#14101a').ball(0.4, 2.3, 1.6, 0.14, '#14101a')); d.position.set(i % 2 ? 16 : -17, -8.6, 12 + i * 27); return d; });
@@ -53,9 +54,9 @@ export default {
       update(dt, t) {
         time += dt; for (const f of tickers) f(dt, t); rays.rotation.z = t * 0.2; ducks.forEach((d, i) => { d.position.y = -8.6 + Math.sin(t * 1.3 + i) * 0.35; d.rotation.y = Math.sin(t * 0.3 + i) + (i % 2 ? -1.5 : 1.5); });
         const cl = G.in.b && E.on, v = Math.hypot(E.vx, E.vz);
-        urge += dt * 0.003; gur -= dt;
-        if (gur <= 0 && warn <= 0 && E.stun <= 0) { warn = 2.3; gur = rand(9, 14); G.banner('GURGLE'); Sfx.fart(); G.flash('#8a6a2a', 0.35); }
-        if (warn > 0) { warn -= dt; if (warn < 1.7) { if (cl) urge = Math.max(0, urge - dt * 0.02); else urge += dt * (0.035 + v * 0.012); } G.shake(0.04); if (warn <= 0) G.pop(cl ? 'Nice clench' : 'Oh no', E.x, E.y + 2, E.z, 28, cl ? '#4ae86a' : '#ff5a3c'); }
+        urge += dt * 0.003 * (1 - U.a * 0.1); gur -= dt;
+        if (gur <= 0 && warn <= 0 && E.stun <= 0) { warn = 2.3; gur = rand(9, 14) * (1 + U.s * 0.07); G.banner('GURGLE'); Sfx.fart(); G.flash('#8a6a2a', 0.35); }
+        if (warn > 0) { warn -= dt; if (warn < 1.7) { if (cl) urge = Math.max(0, urge - dt * (0.02 + U.w * 0.006)); else urge += dt * (0.035 + v * 0.012) * (1 - U.a * 0.06); } G.shake(0.04); if (warn <= 0) G.pop(cl ? 'Nice clench' : 'Oh no', E.x, E.y + 2, E.z, 28, cl ? '#4ae86a' : '#ff5a3c'); }
         E.pose = { set: cl ? { lr: -0.25, ll: -0.25, sr: 0.5, sl: 0.5, hipY: 0.75, ar: -0.5, al: -0.5, arz: 0.5, alz: -0.5, fr: -1, fl: -1, tx: 0.35, tz: Math.sin(t * 30) * 0.03 } : E.stun > 0 ? { ar: -2.6, al: -2.6, arz: -0.8, alz: 0.8, lr: -0.8, ll: 0.6, tx: -0.5 } : undefined };
         E.update(dt, { freeze: cl });
         for (const c of checks) if (E.z > c - 0.5 && E.on && c > last) { last = c; urge = Math.max(0, urge - 0.1); Sfx.buy(); G.banner('Checkpoint'); }

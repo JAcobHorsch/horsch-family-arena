@@ -11,6 +11,7 @@ export default {
   keysTip: 'Space or click to drop the layer. 4 perfect layers in a row grow the print back.',
   controls: { taps: 'a' },
   build() {
+    const U = G.up;
     G.sky({ top: '#2a3a7a', hor: '#8fd0f0', bot: '#e8c84a', fog: [60, 260], stars: 400, clouds: 14, shadow: 16, hemi: 1.7 });
     const H = 0.62, bed = new Mold();
     bed.rod(0, -0.3, 0, 70, 70, 0.2, '#6a8a9a').box(0, -0.15, 0, 9, 0.3, 9, '#2a2c3a').box(0, 0, 0, 8, 0.05, 8, '#3c4054');
@@ -31,7 +32,7 @@ export default {
     let cur = null, streak = 0, hop = 0, ringT = 1, jx = 0, jz = 0, cy = 3, best = 0;
     const spawn = () => {
       const top = stack[stack.length - 1], n = stack.length, ax = n % 2 ? 'x' : 'z';
-      cur = { ax, w: top.w, d: top.d, x: top.x, z: top.z, y: n * H + H / 2, ph: -Math.PI / 2, v: 1.35 + Math.min(1.5, n * 0.035), c: hue(n), m: layerMesh(top.w, top.d, hue(n)) };
+      cur = { ax, w: top.w, d: top.d, x: top.x, z: top.z, y: n * H + H / 2, ph: -Math.PI / 2, v: (1.35 + Math.min(1.5, n * 0.035)) * (1 - U.r * 0.035), c: hue(n), m: layerMesh(top.w, top.d, hue(n)) };
       G.scene.add(cur.m);
     };
     spawn();
@@ -39,12 +40,12 @@ export default {
       const top = stack[stack.length - 1], a = cur.ax, s = a === 'x' ? 'w' : 'd', off = cur[a] - top[a], over = top[s] - Math.abs(off);
       G.scene.remove(cur.m); cur.m.geometry.dispose();
       if (over <= 0.05) { const m = layerMesh(cur.w, cur.d, cur.c); m.position.set(cur.x, cur.y, cur.z); G.scene.add(m); falling.push({ m, vx: 0, vy: 0, vz: 0, r: rand(-2, 2) }); return end(); }
-      const perfect = Math.abs(off) < 0.14;
+      const perfect = Math.abs(off) < 0.14 * (1 + U.w * 0.09);
       if (perfect) {
         cur[a] = top[a]; streak++; ringT = 0; Sfx.coin(); G.pop(streak > 1 ? `Perfect x${streak}` : 'Perfect', cur.x, cur.y + 1.2, cur.z, 30, '#ffd24a');
-        if (streak % 4 === 0) { cur.w = Math.min(4.2, cur.w + 0.7); cur.d = Math.min(4.2, cur.d + 0.7); Sfx.special(); G.banner('Power Gulp!'); G.shake(0.3); G.burst(cur.x, cur.y, cur.z, 30, ['#ffffff', '#f4f0e6'], 7, 0.2); }
+        if (streak % 4 === 0) { cur.w = Math.min(4.2, cur.w + 0.7 + U.s * 0.08); cur.d = Math.min(4.2, cur.d + 0.7 + U.s * 0.08); Sfx.special(); G.banner('Power Gulp!'); G.shake(0.3); G.burst(cur.x, cur.y, cur.z, 30, ['#ffffff', '#f4f0e6'], 7, 0.2); }
       } else {
-        streak = 0; Sfx.heavy(); const cut = Math.abs(off), sg = Math.sign(off);
+        streak = 0; Sfx.heavy(); const cut = Math.abs(off) * (1 - U.a * 0.05), sg = Math.sign(off);
         const fw = a === 'x' ? cut : cur.w, fd = a === 'z' ? cut : cur.d, m = layerMesh(fw, fd, cur.c);
         cur[s] = over; cur[a] = top[a] + off / 2;
         m.position.set(a === 'x' ? cur.x + sg * (over / 2 + cut / 2) : cur.x, cur.y, a === 'z' ? cur.z + sg * (over / 2 + cut / 2) : cur.z); G.scene.add(m);

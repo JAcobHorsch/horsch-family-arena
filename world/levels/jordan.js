@@ -12,6 +12,7 @@ export default {
   keysTip: 'Drag to aim, click or Space to snap, K to zoom.',
   controls: { look: true, a: 'Snap', b: 'Zoom' },
   build() {
+    const U = G.up;
     G.sky({ top: '#3f9fd8', hor: '#ffe6b0', fog: [50, 170], clouds: 50, shadow: 28 });
     const R = seeded(33), path = new THREE.CatmullRomCurve3([[0, 34], [26, 28], [36, 4], [24, -22], [2, -30], [-20, -36], [-38, -16], [-30, 8], [-36, 30], [-14, 40]].map(p => new THREE.Vector3(p[0], 0, p[1])), true);
     const g = new Mold(), f = new Mold();
@@ -50,18 +51,18 @@ export default {
     const hood = new THREE.Group();
     hood.add(new Mold().box(0, -1.12, -1.9, 1.9, 0.25, 1.5, '#d8b04a').box(0, -0.98, -1.9, 0.3, 0.06, 1.5, '#3a3a44').box(0, -0.78, -1.15, 1.7, 0.06, 0.06, '#3a3a44').box(-0.85, -0.9, -1.15, 0.06, 0.3, 0.06, '#3a3a44').box(0.85, -0.9, -1.15, 0.06, 0.3, 0.06, '#3a3a44').mesh(matWorld, false)); G.scene.add(hood);
     const LOOP = 105, album = [];
-    let u = 0.0, yaw = 0, pitch = 0.02, zoom = false, z = 1, film = 24, cool = 0;
+    let u = 0.0, yaw = 0, pitch = 0.02, zoom = false, z = 1, film = 24 + U.r * 2, cool = 0;
     const size = s => s.h;
     function snap() {
       if (cool > 0) return;
       if (film <= 0) { Sfx.denied(); return; }
-      film--; cool = 0.55; Sfx.hit(); G.flash('#ffffff', 0.9);
+      film--; cool = 0.55 * (1 - U.w * 0.1); Sfx.hit(); G.flash('#ffffff', 0.9);
       let best = null, bp = 0;
       for (const s of subs) {
         V.copy(s.mesh.position); V.y += size(s) * (s.h > 4 ? 0 : 0.5); const d = V.distanceTo(G.camera.position); V2.copy(V).project(G.camera);
         if (V2.z > 1 || Math.abs(V2.x) > 0.95 || Math.abs(V2.y) > 0.95 || s.hide) continue;
         const frame = size(s) / (d * Math.tan(G.camera.fov * Math.PI / 360) * 2), c = 1 - Math.min(1, Math.hypot(V2.x * 0.8, V2.y)), fill = clamp(frame / 0.42, 0, 1);
-        const pts = Math.round((c * 400 + fill * 400 + (s.act ? 200 : 0)) / 10) * 10;
+        const pts = Math.round((c * 400 + fill * 400 + (s.act ? 200 : 0)) * (1 + U.s * 0.06) / 10) * 10;
         if (pts > bp && frame > 0.05) { bp = pts; best = s; }
       }
       G.after(cv => {
@@ -77,7 +78,7 @@ export default {
     return {
       state: { subs, get film() { return film; }, aim(s) { V.copy(s.mesh.position); V.y += s.h * (s.h > 4 ? 0 : 0.5); V.sub(G.camera.position); yaw = Math.atan2(V.x, V.z); pitch = Math.atan2(V.y, Math.hypot(V.x, V.z)); } },
       update(dt, t) {
-        const I = G.in; cool -= dt; u += dt / LOOP;
+        const I = G.in; cool -= dt; u += dt / LOOP / (1 + U.a * 0.05);
         if (I.bHit) { zoom = !zoom; Sfx.step(); G.label('b', zoom ? 'Wide' : 'Zoom'); }
         z = damp(z, zoom ? 0.38 : 1, 10, dt); if (Math.abs(G.zoom - z) > 0.001) { G.zoom = z; G.resize(); }
         const p = path.getPointAt(u % 1), q = path.getTangentAt(u % 1), face0 = Math.atan2(q.x, q.z);

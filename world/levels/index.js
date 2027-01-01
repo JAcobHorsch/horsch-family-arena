@@ -19,8 +19,13 @@ import hayes from './hayes.js';
 import addi from './addi.js';
 import brooks from './brooks.js';
 import dayne from './dayne.js';
+import COOP from './coop.js';
+import REUNION from './reunion.js';
 
 // Todd's second level is its own page, with its own engine and map.
 const house = { id: 'todd', key: 'todd-house', title: "Todd's House", kind: 'Open-world monster brawl', page: 'house.html' };
 
 export const LEVELS = [todd, house, sonya, jordan, jerod, calls, pipe, sewer, king, samantha, cassandra, erika, levi, ronathon, tim, myah, isla, hayes, addi, brooks, dayne];
+// Entered from Horschville or the menu rather than from a person's pedestal.
+export { COOP, REUNION };
+export const ALL = [...LEVELS, COOP, REUNION];

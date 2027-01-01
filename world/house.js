@@ -2,6 +2,7 @@
 // One fighter (Todd), one place (his childhood home), one enemy (My Pet Monster).
 import * as THREE from 'three';
 import { Person, PetMonster, Mold, matWorld } from './art.js';
+import { Save } from './save.js';
 import { buildPlace, solids, COINS, HOUSE, BOUNDS, TRAMPOLINE, PORCH, FLOOR } from './place.js';
 
 const $ = id => document.getElementById(id);
@@ -153,12 +154,13 @@ function stepPops(dt) {
 
 /* ------------------------------ actors ------------------------------ */
 
-const hero = new Person('todd'), sonya = new Person('sonya');
+const U = Save.power('todd');
+const hero = new Person('todd', U.form), sonya = new Person('sonya', Save.tiers('sonya').form);
 scene.add(hero.root, sonya.root);
 sonya.root.position.set(PORCH.x, FLOOR, PORCH.z);
 
 const START = { x: 0, z: 21 };
-const P = { x: START.x, y: 0, z: START.z, vx: 0, vy: 0, vz: 0, r: 0.36, h: 1.75, yaw: Math.PI, hp: 150, maxHp: 150, en: 100,
+const P = { x: START.x, y: 0, z: START.z, vx: 0, vy: 0, vz: 0, r: 0.36, h: 1.75, yaw: Math.PI, hp: 150 + U.a * 15, maxHp: 150 + U.a * 15, en: 100,
   swing: 0, swingT: 0, queued: false, hit: false, combo: 0, comboT: 0, spikeT: -1, spiked: false, hurt: 0, safe: 0, coyote: 0, jumpBuf: 0, calm: 9 };
 
 const pets = [];
@@ -240,7 +242,7 @@ function waveCheck() {
   if (pets.some(e => e.quest)) return;
   if (Q.stage === 1) setTimeout(() => say(TALKS.house, () => { banner('The living room'); startWave(2, ROOMS, 'house', [5.6, -1.6]); }), 900);
   if (Q.stage === 2) {
-    try { const s = JSON.parse(localStorage.getItem('horsch-world') || '{}'); s['todd-house'] = 3; localStorage.setItem('horsch-world', JSON.stringify(s)); } catch (e) { /* private mode: play on without saving */ }
+    const pay = Save.finish('todd-house', 3); setTimeout(() => banner(`+${pay} stars to spend`), 2200);
     Q.stage = 3; banner('House cleared'); Sfx.victory(); MUSIC.play('suburb-day'); refreshQuest(); }
 }
 
@@ -373,7 +375,7 @@ function startSpike() {
 // Todd's special: the sugar kicks in and insulin needles fly out in every direction
 const needleGeo = new Mold().rod(0, 0, 0, 0.07, 0.07, 0.42, '#bfefff', { rx: Math.PI / 2 }).rod(0, 0, 0.34, 0.018, 0.018, 0.34, '#e8ecf4', { rx: Math.PI / 2 }).rod(0, 0, -0.26, 0.1, 0.1, 0.06, '#ff7a2c', { rx: Math.PI / 2 }).geometry();
 function launchNeedles() {
-  const n = 14, t = P.target && pets.includes(P.target) ? Math.atan2(P.target.x - P.x, P.target.z - P.z) : P.yaw;
+  const n = 14 + U.r * 2, t = P.target && pets.includes(P.target) ? Math.atan2(P.target.x - P.x, P.target.z - P.z) : P.yaw;
   for (let i = 0; i < n; i++) {
     const a = t + i / n * Math.PI * 2, mesh = new THREE.Mesh(needleGeo, matWorld);
     mesh.rotation.y = a; scene.add(mesh);
@@ -440,7 +442,7 @@ function stepPlayer(dt, time) {
 
   P.hurt -= dt; P.safe -= dt; P.comboT -= dt; P.jumpBuf -= dt; P.calm += dt;
   P.coyote = P.ground ? 0.1 : P.coyote - dt;
-  P.en = Math.min(100, P.en + dt * 9);
+  P.en = Math.min(100, P.en + dt * (9 + U.s * 2));
   if (P.calm > 5 && mode === 'play') P.hp = Math.min(P.maxHp, P.hp + dt * 9);
   const busy = P.swing || P.hurt > 0 || P.spikeT >= 0;
   const speed = 6.6 * mag, grip = busy ? 7 : P.ground ? 13 : 5;
@@ -458,7 +460,7 @@ function stepPlayer(dt, time) {
       for (const e of [...pets]) {
         const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
         if (d - e.r < 1.75 && Math.abs(e.y - P.y) < 1.7 && (d < 0.9 || Math.abs(wrap(Math.atan2(dx, dz) - P.yaw)) < 1.15))
-          hurtPet(e, S.dmg, S.kb, dx / (d || 1), dz / (d || 1), P.swing === 3);
+          hurtPet(e, S.dmg * (1 + U.w * 0.12), S.kb, dx / (d || 1), dz / (d || 1), P.swing === 3);
       }
     }
     if (P.swingT >= 1) { P.swing = 0; P.comboT = 0.4; }
@@ -544,7 +546,7 @@ function stepBalls(dt) {
     b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const e of [...pets]) {
       if (b.hit.has(e) || Math.hypot(b.x - e.x, b.z - e.z) > e.r + 0.35 || b.y < e.y || b.y > e.y + e.h + 0.3) continue;
-      b.hit.add(e); hurtPet(e, 26, 7, b.vx / 19, b.vz / 19, false);
+      b.hit.add(e); hurtPet(e, 26 * (1 + U.r * 0.1), 7, b.vx / 19, b.vz / 19, false);
     }
     b.mesh.position.set(b.x, b.y, b.z);
     if (b.life <= 0) { scene.remove(b.mesh); balls.splice(i, 1); }

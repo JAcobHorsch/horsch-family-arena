@@ -11,6 +11,7 @@ export default {
   keysTip: 'WASD to move, drag to look, Space to jump. Hold Space in the air to float.',
   controls: { stick: true, look: true, a: 'Jump\n+ float' },
   build() {
+    const U = G.up;
     G.sky({ top: '#3a2470', hor: '#ffb48a', bot: '#7a4a8e', hemiTop: '#ffe0ff', hemiBot: '#6a4a8a', hemi: 1.9, sun: 2.2, fog: [50, 190], stars: 260, clouds: -40, cloudTint: '#ffc9b0', shadow: 20 });
     const R = seeded(21), COV = ['#c94f3f', '#3a6b8a', '#3a7a52', '#8a5aa8', '#d49a3a', '#b0487a'];
     // the tower of shelves in the middle
@@ -23,7 +24,7 @@ export default {
     const fly = [];
     for (let i = 0; i < 16; i++) { const m = new THREE.Group(), c = COV[i % 6], wing = s => { const w = new Mold().box(s * 0.45, 0, 0, 0.9, 0.05, 1.2, c).box(s * 0.43, 0.05, 0, 0.82, 0.06, 1.1, '#fff7e2').mesh(matWorld); m.add(w); return w; }; fly.push({ m, l: wing(-1), r: wing(1), a: R() * TAU, y: R() * 42, d: 15 + R() * 12, v: 0.15 + R() * 0.2 }); G.scene.add(m); }
 
-    const S = new Walker('sonya', { glide: 1.9, dist: 7, pitch: 0.3, air: 6, auto: 1.1 });
+    const S = new Walker('sonya', { glide: 1.9 * (1 - U.s * 0.06), speed: 6.4 * (1 + U.a * 0.025), jump: 9 * (1 + U.r * 0.02), dist: 7, pitch: 0.3, air: 6, auto: 1.1 });
     const aura = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 14), new THREE.MeshBasicMaterial({ color: '#e0b8ff', transparent: true, opacity: 0, depthWrite: false })); G.scene.add(aura);
     const plats = [], over = [], book = (w, d, h, c) => {
       const m = new Mold(); m.box(0, -0.05, 0, w, 0.1, d, c).box(0, -h + 0.05, 0, w, 0.1, d, c).box(-w / 2 + 0.06, -h / 2, 0, 0.13, h, d, c).box(0.05, -h / 2, 0, w - 0.25, h - 0.2, d - 0.3, '#fff7e2');
@@ -71,7 +72,7 @@ export default {
         if (S.on && S.on.check && S.on.i > check.i) { check = S.on; G.banner('Bookmarked'); Sfx.buy(); }
         for (const o of over) if (o.on) {
           o.m.position.set(o.p.x, o.p.by + o.up + Math.sin(t * 2 + o.p.i) * 0.15, o.p.z); o.m.rotation.y = t * 2;
-          if (Math.hypot(S.x - o.p.x, S.z - o.p.z) < 1.25 && Math.abs(S.y + 0.9 - o.m.position.y) < 1.5) { o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', S.x, S.y + 2, S.z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }
+          if (Math.hypot(S.x - o.p.x, S.z - o.p.z) < 1.25 + U.w * 0.18 && Math.abs(S.y + 0.9 - o.m.position.y) < 1.5) { o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', S.x, S.y + 2, S.z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }
         }
         for (const f of fly) { f.a += f.v * dt; const w = Math.sin(t * 7 + f.d) * 0.6; f.l.rotation.z = -w; f.r.rotation.z = w; f.m.position.set(Math.cos(f.a) * f.d, f.y + Math.sin(t + f.d) * 0.6, Math.sin(f.a) * f.d); f.m.rotation.y = -f.a + Math.PI; }
         if (S.y < check.by - 7) { falls++; S.place(check.x, check.y + 0.4, check.z, check.a + Math.PI / 2); G.banner('Shhh!'); Sfx.denied(); }

@@ -11,6 +11,7 @@ export default {
   keysTip: 'WASD to roll, drag to look, Space to dash.',
   controls: { stick: true, look: true, a: 'Dash' },
   build() {
+    const U = G.up;
     G.sky({ top: '#7ac8f0', hor: '#ffeed8', fog: [60, 190], clouds: 55, shadow: 22 });
     const R = seeded(81), W = 24, g = new Mold();
     g.box(0, -0.3, 0, 260, 0.5, 260, '#8cc152');
@@ -43,15 +44,15 @@ export default {
     for (const k in by) { const m = inst[k] = G.inst(KIND[k][0], by[k].length, { tint: true, cast: !['sock', 'lego'].includes(k) }); by[k].forEach((q, i) => { q.i = i; q.m = m; m.set(i, q.x, 0, q.z, 0, q.yaw, 0); m.tint(i, ['duck', 'plant', 'tv', 'washer', 'fridge', 'van', 'stool', 'plunger'].includes(k) ? '#fff' : q.c); }); }
     const core = G.add(new Mold().ball(0, 0, 0, 1, '#c9b8e8')); { const m = new Mold(); for (let i = 0; i < 26; i++) { const y = 1 - (i + 0.5) / 13, r = Math.sqrt(1 - y * y), a = i * 2.4; m.ball(Math.cos(a) * r * 0.82, y * 0.82, Math.sin(a) * r * 0.82, 0.34, C[i % 7]); } const o = m.mesh(matWorld); core.add(o); }
     const P = G.person('myah'), b = { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, r: 0.34, q: new THREE.Quaternion() };
-    let camYaw = 0.3, pitch = 0.38, time = 150, dash = 0, n = 0, yaw = 0, vanN = 0, pr = 0.34, bump = 0, step = 0;
+    let camYaw = 0.3, pitch = 0.38, time = 150 + U.a * 5, dash = 0, n = 0, yaw = 0, vanN = 0, pr = 0.34, bump = 0, step = 0;
     const TIER = [[0.7, 'Sock monster'], [1.3, 'Furniture, beware'], [2.1, 'House eater'], [3, 'Van ready!']];
     return {
       state: { b, items, get n() { return n; }, get time() { return time; } },
       update(dt, t) {
         const I = G.in; time -= dt; dash -= dt; bump -= dt; camYaw -= I.lookX; pitch = clamp(pitch + I.lookY * 0.8, 0.12, 1.1);
-        let ix = I.x, iy = I.y; const mag = Math.min(1, Math.hypot(ix, iy)), s = Math.sin(camYaw), c = Math.cos(camYaw), top = 5.5 + b.r * 3.3;
+        let ix = I.x, iy = I.y; const mag = Math.min(1, Math.hypot(ix, iy)), s = Math.sin(camYaw), c = Math.cos(camYaw), top = (5.5 + b.r * 3.3) * (1 + U.r * 0.03);
         b.vx += ((iy * s - ix * c) * top - b.vx) * (1 - Math.exp(-dt * 2.6)) * (mag > 0.1 ? 1 : 0.6); b.vz += ((iy * c + ix * s) * top - b.vz) * (1 - Math.exp(-dt * 2.6)) * (mag > 0.1 ? 1 : 0.6);
-        if (I.aHit && dash <= 0) { dash = 1.3; const v = Math.hypot(b.vx, b.vz) || 1, k = (8 + b.r * 4); b.vx += (v > 1 ? b.vx / v : s) * k; b.vz += (v > 1 ? b.vz / v : c) * k; b.vy = 3 + b.r; Sfx.special(); } G.dim('a', dash > 0);
+        if (I.aHit && dash <= 0) { dash = 1.3 * (1 - U.s * 0.08); const v = Math.hypot(b.vx, b.vz) || 1, k = (8 + b.r * 4); b.vx += (v > 1 ? b.vx / v : s) * k; b.vz += (v > 1 ? b.vz / v : c) * k; b.vy = 3 + b.r; Sfx.special(); } G.dim('a', dash > 0);
         b.vy -= 18 * dt; b.y = Math.max(0, b.y + b.vy * dt); if (!b.y) b.vy = Math.max(0, b.vy);
         const v = Math.hypot(b.vx, b.vz); b.x += b.vx * dt; b.z += b.vz * dt;
         // walls, with a doorway out to the driveway
@@ -63,7 +64,7 @@ export default {
           if (b.r >= q.r * 1.02) {
             q.on = false; n++; const k = KIND[q.k]; M.compose(v3.set(b.x, b.r + b.y, b.z), b.q, one).invert(); const pull = Math.max(0, d - b.r * 0.9) / (d || 1);
             M2.compose(v3.set(q.x + dx * pull, Math.max(0, b.r * 0.35 - q.r * 0.5), q.z + dz * pull), q4.setFromAxisAngle(Y, q.yaw), one); q.local = new THREE.Matrix4().multiplyMatrices(M, M2);
-            b.r = Math.cbrt(b.r ** 3 + q.r ** 3 * 0.27); Sfx[q.r > 1.2 ? 'heavy' : 'step'](); if (q.r > Math.max(0.25, b.r * 0.32)) G.pop(k[2] + (q.r > 1 ? '!' : ''), q.x, b.r * 2 + 0.3, q.z, 20 + Math.min(26, q.r * 11), q.r > 1 ? '#ffd24a' : '#fff'); if (q.r > 1) { G.shake(0.25); G.burst(q.x, 1, q.z, 14, ['#fff', '#ffd24a', '#e84ad0'], 6, 0.2); Sfx.coin(); }
+            b.r = Math.cbrt(b.r ** 3 + q.r ** 3 * (0.27 + U.w * 0.012)); Sfx[q.r > 1.2 ? 'heavy' : 'step'](); if (q.r > Math.max(0.25, b.r * 0.32)) G.pop(k[2] + (q.r > 1 ? '!' : ''), q.x, b.r * 2 + 0.3, q.z, 20 + Math.min(26, q.r * 11), q.r > 1 ? '#ffd24a' : '#fff'); if (q.r > 1) { G.shake(0.25); G.burst(q.x, 1, q.z, 14, ['#fff', '#ffd24a', '#e84ad0'], 6, 0.2); Sfx.coin(); }
             if (q.k === 'van') { vanN++; G.banner('SPIN CYCLE!'); G.slow(0.4, 0.25); }
             while (step < 4 && b.r >= TIER[step][0]) { G.banner(TIER[step][1]); Sfx.buy(); step++; }
           } else { const l = d || 1, k = reach - d; b.x += dx / l * k; b.z += dz / l * k; const vn = (b.vx * dx + b.vz * dz) / l; if (vn < 0) { b.vx -= dx / l * vn * 1.5; b.vz -= dz / l * vn * 1.5; if (vn < -3 && bump <= 0) { bump = 0.5; q.sh = 0.3; Sfx.hit(); G.pop('Too big!', q.x, q.r * 2 + 0.6, q.z, 24, '#c9c0d8'); } } }

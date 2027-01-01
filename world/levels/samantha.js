@@ -11,6 +11,7 @@ export default {
   keysTip: 'WASD to ride, drag to look, Space to flap, K to cluck. Get behind the flock and push.',
   controls: { stick: true, look: true, a: 'Flap', b: 'CLUCK!' },
   build() {
+    const U = G.up;
     G.sky({ top: '#58b0e8', hor: '#fff0c8', fog: [60, 170], clouds: 50, shadow: 30 });
     const R = seeded(41), E = 34, PEN = { x: 0, z: -17, r: 8 }, g = new Mold(), f = new Mold();
     g.box(0, -0.25, 0, 260, 0.5, 260, '#8cc152');
@@ -40,12 +41,12 @@ export default {
     const N = 40, hen = new Mold().ball(0, 0.34, 0, 0.27, '#fff', { s: [0.85, 0.85, 1.15] }).ball(0, 0.62, 0.24, 0.15, '#fff').cone(0, 0.5, -0.33, 0.13, 0.36, '#e8dcc8', { rx: -0.9 }).cone(0, 0.61, 0.43, 0.055, 0.15, '#ffa42a', { rx: Math.PI / 2 }).ball(0, 0.78, 0.24, 0.07, '#e8322a', { s: [0.6, 1, 1.3] }).box(-0.07, 0.66, 0.36, 0.035, 0.035, 0.03, '#14101a').box(0.07, 0.66, 0.36, 0.035, 0.035, 0.03, '#14101a').rod(-0.08, 0.08, 0, 0.02, 0.02, 0.2, '#ffa42a').rod(0.08, 0.08, 0, 0.02, 0.02, 0.2, '#ffa42a').ball(-0.24, 0.36, 0, 0.16, '#f0e6d4', { s: [0.3, 0.7, 1.2] }).ball(0.24, 0.36, 0, 0.16, '#f0e6d4', { s: [0.3, 0.7, 1.2] });
     const flock = G.inst(hen, N, { tint: true }), C = [];
     for (let i = 0; i < N; i++) { const k = i % 5, cx = [-18, 20, -8, 14, -22][k], cz = [8, 2, 26, 24, -12][k]; C.push({ x: cx + rand(-4, 4), z: cz + rand(-4, 4), vx: 0, vz: 0, y: 0, vy: 0, yaw: rand(0, 6), in: false, ph: rand(0, 6), panic: 0, gold: i === 0 }); flock.tint(i, i === 0 ? '#ffc21a' : ['#ffffff', '#ffffff', '#e0a868', '#b87848'][i % 4]); }
-    let time = 120, home = 0, cool = 0;
+    let time = 120 + U.a * 4, home = 0, cool = 0;
     return {
       state: { S, C, PEN, get home() { return home; }, get time() { return time; } },
       update(dt, t) {
         time -= dt; cool -= dt;
-        if (G.in.bHit && cool <= 0) { cool = 1.6; Sfx.screech(); G.shake(0.2); G.pop('BA-GAWK!', S.x, 4.3, S.z, 44, '#ffd24a'); for (const c of C) { const d = Math.hypot(c.x - S.x, c.z - S.z); if (!c.in && d < 13) { const k = 15 * (1 - d / 15); c.vx += (c.x - S.x) / d * k; c.vz += (c.z - S.z) / d * k; c.vy = 4; c.panic = 1.2; } } }
+        if (G.in.bHit && cool <= 0) { cool = 1.6 * (1 - U.s * 0.09); Sfx.screech(); G.shake(0.2); G.pop('BA-GAWK!', S.x, 4.3, S.z, 44, '#ffd24a'); for (const c of C) { const d = Math.hypot(c.x - S.x, c.z - S.z); if (!c.in && d < 13 + U.r) { const k = 15 * (1 + U.w * 0.06) * (1 - d / (15 + U.r)); c.vx += (c.x - S.x) / d * k; c.vz += (c.z - S.z) / d * k; c.vy = 4; c.panic = 1.2; } } }
         G.dim('b', cool > 0);
         S.update(dt); S.x = clamp(S.x, -E + 1, E - 1); S.z = clamp(S.z, -E + 1, E - 1);
         const v = Math.hypot(S.vx, S.vz), run = Math.min(1, v / 8), ph = t * (4 + v * 1.1), air = !S.on;

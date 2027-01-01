@@ -2,6 +2,7 @@
 // Everything is built from primitives in code, like the rest of the game.
 // Models face +Z; the character's right hand is on -X.
 import * as THREE from 'three';
+import { dressForm } from './forms.js';
 
 const INK = '#14101a';
 
@@ -14,7 +15,7 @@ export const matWorld = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const matFacet = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 // Comic ink line: the same geometry drawn inside-out and pushed along its normals.
-const matInk = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+export const matInk = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 matInk.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <begin_vertex>',
     'vec3 transformed = position + normal * 0.017;');
@@ -109,6 +110,14 @@ for (const id in SPEC) {
   LOOKS[id] = { skin, stub: stub || skin, hair, hairLt, style, shirt, shirtDk, pants, boot, iris, belt: id === 'jacob' ? '#8a5a2c' : shirtDk, x };
 }
 export const CAST_IDS = Object.keys(LOOKS);
+// Final forms that change the person underneath; the rest wear their form (see forms.js).
+const FORM_LOOK = {
+  todd: L => ({ ...L, shirt: L.skin, shirtDk: L.stub, belt: '#2a1a1a', style: 'bald', x: { wide: 1.5, beard: 1 } }),
+  erika: L => ({ ...L, style: 'bald', shirt: '#c8b48a', shirtDk: '#9a8a68', pants: '#5a5a48', x: { wide: 1.35, beard: 1, glasses: 1 } }),
+  levi: L => ({ ...L, x: { wide: 1.6 } }),
+  ronathon: L => ({ ...L, x: { ...L.x, wide: 1.1 } }),
+  dayne: L => ({ ...L, shirt: '#d43b2f', shirtDk: '#a82a22', x: { cap: '#d43b2f', wide: 1.12 } }),
+};
 
 function headMold(L) {
   const m = new Mold();
@@ -126,13 +135,14 @@ function headMold(L) {
     m.box(s * 0.08, 0.272, 0.183, 0.085, 0.02, 0.03, L.hair, { rz: s * 0.14 });
   }
   // hair cap, then the headband and knot over it
-  m.ball(0, 0.27, -0.025, 0.205, L.hair, { s: [1.02, 0.86, 1] });
+  if (L.style === 'bald') m.ball(0, 0.26, -0.01, 0.2, L.skin, { s: [0.98, 0.95, 1] }); else m.ball(0, 0.27, -0.025, 0.205, L.hair, { s: [1.02, 0.86, 1] });
+  if (L.x.beard) { for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.33; m.ball(Math.sin(a) * 0.15, 0.05 - Math.cos(a) * 0.05, Math.cos(a) * 0.14 + 0.02, 0.062, i % 2 ? L.hair : L.hairLt); } m.ball(-0.05, 0.12, 0.185, 0.035, L.hair, { s: [1.6, 0.7, 0.7] }).ball(0.05, 0.12, 0.185, 0.035, L.hair, { s: [1.6, 0.7, 0.7] }); }
   const back = (n, y0, step, r) => { for (let i = 0; i < n; i++) m.ball(Math.sin(i * 1.3) * 0.015, y0 - i * step, -0.2 - Math.sin(i / n * 2.6) * 0.07, r * (1 - i / n * 0.45), i % 2 ? L.hair : L.hairLt); };
   if (L.style === 'pony') { back(5, 0.36, 0.075, 0.075); m.ball(0, 0.43, 0.06, 0.1, L.hairLt, { s: [1.5, 0.5, 1] }); }
   else if (L.style === 'long') { for (const s of [-1, 1]) m.pill(s * 0.17, 0.12, -0.06, 0.06, 0.26, L.hair); m.pill(0, 0.08, -0.15, 0.13, 0.26, L.hairLt, { s: [1.3, 1, 0.7] }); m.ball(0.05, 0.43, 0.05, 0.1, L.hairLt, { s: [1.5, 0.5, 1] }); }
   else if (L.style === 'bun') { m.ball(0, 0.52, -0.08, 0.11, L.hairLt).ball(0.05, 0.57, -0.05, 0.05, L.hair); for (const s of [-1, 1]) m.pill(s * 0.185, 0.15, 0.03, 0.022, 0.14, L.hair); }
   else if (L.style === 'wisp') { m.cone(0, 0.5, 0.03, 0.03, 0.12, L.hairLt, { rz: 0.5 }).cone(0.03, 0.49, 0.05, 0.03, 0.1, L.hair, { rz: -0.6 }); }
-  else if (L.style === 'none') { /* hidden under a hat */ }
+  else if (L.style === 'none' || L.style === 'bald') { /* hidden under a hat */ }
   else if (L.style === 'spiky') {
     const spikes = [[0, 1, 0.35, 0.2], [-0.5, 1, 0.3, 0.17], [0.5, 1, 0.3, 0.17], [-0.95, 0.75, 0, 0.16], [0.95, 0.75, 0, 0.16],
       [-0.3, 1, -0.4, 0.2], [0.35, 1, -0.4, 0.2], [0, 0.7, -1, 0.18], [-0.7, 0.5, -0.8, 0.16], [0.7, 0.5, -0.8, 0.16]];
@@ -158,8 +168,9 @@ function headMold(L) {
 }
 
 export class Person {
-  constructor(look) {
-    const L = LOOKS[look];
+  constructor(look, form) {
+    const L = form && FORM_LOOK[look] ? FORM_LOOK[look](LOOKS[look]) : LOOKS[look];
+    this.id = look; this.form = !!form;
     this.root = new THREE.Group();
     this.size = L.x.kid || 1;   // kids are shorter with bigger heads; root stays unscaled for the caller
     const rig = this.rig = new THREE.Group();
@@ -214,6 +225,7 @@ export class Person {
         .rod(0, 0.8, 0, 0.17, 0.07, 0.17, '#c8402f')
         .rod(0, 0.895, 0, 0.18, 0.175, 0.035, '#9c2f24').geometry());
     }
+    if (form) dressForm(this, look, L);
   }
 
   // s.set overrides any joint angle by name, for level-specific poses
@@ -271,7 +283,21 @@ export class Person {
     if (this.tool) to(this.tool, 'x', tool);
     if (this.cape) to(this.cape, 'x', 0.15 + run * 0.9 + Math.sin(time * 8) * 0.06 * (1 + run));
     this.torso.scale.y = 1 + breathe * 0.012;
+    if (this.fx) this.fx(dt, time, s);
   }
+}
+
+// Freezes a posed Person into one mesh, for crowds.
+export function bake(p) {
+  const pos = [], nor = [], col = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  p.root.updateMatrixWorld(true); const inv = p.root.matrixWorld.clone().invert(), M = new THREE.Matrix4();
+  p.root.traverse(o => {
+    if (!o.isMesh || !o.visible || o.material === matInk || !o.geometry.attributes.color) return;
+    M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M); const g = o.geometry.attributes;
+    for (let i = 0; i < g.position.count; i++) { v.fromBufferAttribute(g.position, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(g.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(g.color.getX(i), g.color.getY(i), g.color.getZ(i)); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, matToon); m.castShadow = true; return m;
 }
 
 /* --------------------------- My Pet Monster --------------------------- */

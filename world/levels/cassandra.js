@@ -13,6 +13,7 @@ export default {
   keysTip: 'WASD or arrows to steer (W climbs). Hold Space to boost.',
   controls: { stick: true, a: 'WHEEE!' },
   build() {
+    const U = G.up;
     G.sky({ top: '#3f9fe0', hor: '#dff4ff', fog: [90, 330], clouds: 30, shadow: 40, dir: [-20, 40, 18] });
     const R = seeded(51), g = new Mold(), f = new Mold();
     // a picnic blanket the size of a town
@@ -53,18 +54,18 @@ export default {
       update(dt, t) {
         const I = G.in; time += dt; crash -= dt;
         yaw -= I.x * dt * 2.1; pitch = clamp(damp(pitch, I.y * 0.85, 2.6, dt), -0.95, 0.95); roll = damp(roll, I.x * 0.95, 5, dt);
-        const boost = I.a && giggle > 5; sp = damp(sp, boost ? 29 : 16, 2.5, dt); giggle -= dt * (boost ? 4.4 : 1.5); spinA += dt * (boost ? 16 : 0);
+        const boost = I.a && giggle > 5; sp = damp(sp, boost ? 29 + U.r : 16 + U.r * 0.4, 2.5, dt); giggle -= dt * (boost ? 4.4 : 1.5) * (1 - U.s * 0.06); spinA += dt * (boost ? 16 : 0);
         if (!boost) spinA = damp(spinA, Math.round(spinA / TAU) * TAU, 5, dt);
         V.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); P.addScaledVector(V, sp * dt);
-        if (P.y < 1.8) { P.y = 1.8; pitch = 0.6; if (crash <= 0) { crash = 1; giggle -= 4; Sfx.jump(); G.pop('Boing!', P.x, P.y + 2, P.z, 34); G.burst(P.x, 0.5, P.z, 14, ['#7fb84a', '#fff'], 8, 0.5); } } if (P.y > 62) pitch = Math.min(pitch, -0.2);
+        if (P.y < 1.8) { P.y = 1.8; pitch = 0.6; if (crash <= 0) { crash = 1; giggle -= 4 * (1 - U.a * 0.12); Sfx.jump(); G.pop('Boing!', P.x, P.y + 2, P.z, 34); G.burst(P.x, 0.5, P.z, 14, ['#7fb84a', '#fff'], 8, 0.5); } } if (P.y > 62) pitch = Math.min(pitch, -0.2);
         const far = Math.hypot(P.x, P.z); if (far > 96) { const a = Math.atan2(-P.x, -P.z); yaw += Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * dt * 2.5; }
-        for (const [x, z, r, top] of [[-45, -28, 6.5, 17], [48, 30, 6.5, 17], [-30, 50, 6.5, 17], [-52, 12, 7, 8]]) { const d = Math.hypot(P.x - x, P.z - z); if (d < r + 1 && P.y < top + 1) { P.x = x + (P.x - x) / d * (r + 1); P.z = z + (P.z - z) / d * (r + 1); yaw = Math.atan2(P.x - x, P.z - z) + 0.8; if (crash <= 0) { crash = 1; giggle -= 4; Sfx.hit(); G.shake(0.5); G.pop('Bonk!', P.x, P.y + 2, P.z, 34); } } }
+        for (const [x, z, r, top] of [[-45, -28, 6.5, 17], [48, 30, 6.5, 17], [-30, 50, 6.5, 17], [-52, 12, 7, 8]]) { const d = Math.hypot(P.x - x, P.z - z); if (d < r + 1 && P.y < top + 1) { P.x = x + (P.x - x) / d * (r + 1); P.z = z + (P.z - z) / d * (r + 1); yaw = Math.atan2(P.x - x, P.z - z) + 0.8; if (crash <= 0) { crash = 1; giggle -= 4 * (1 - U.a * 0.12); Sfx.hit(); G.shake(0.5); G.pop('Bonk!', P.x, P.y + 2, P.z, 34); } } }
         B.root.position.copy(P); B.root.rotation.set(0, 0, 0); B.root.rotation.order = 'YXZ'; B.root.rotation.y = yaw; B.root.rotation.x = Math.PI / 2 - pitch; B.root.rotateY(-roll + spinA);
         B.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: 0, al: 0, arz: -1.5 + Math.sin(t * 12) * 0.08, alz: 1.5 - Math.sin(t * 12) * 0.08, fr: 0, fl: 0, lr: 0.1 + Math.sin(t * 10) * 0.15, ll: 0.1 - Math.sin(t * 10) * 0.15, hx: -1 } });
         this.tt = (this.tt || 0) + dt; if (this.tt > 0.035) { this.tt = 0; trail[ti].position.copy(P).addScaledVector(V, -1.6); trail[ti].userData.k = 1; ti = (ti + 1) % 26; } for (const q of trail) { q.userData.k = Math.max(0, (q.userData.k || 0) - dt * 1.3); q.scale.setScalar(q.userData.k * (boost ? 1.5 : 0.8)); }
         let best = null, bd = 1e9;
         for (const q of ingr) { if (!q.on) continue; q.o.rotation.y = t * 1.4; q.ring.lookAt(G.camera.position); const d = q.o.position.distanceTo(P); if (d < bd) { bd = d; best = q; }
-          if (d < 5) {
+          if (d < 5 + U.w * 0.3) {
             q.on = false; G.scene.remove(q.ring); got++; giggle = Math.min(100, giggle + 9); Sfx.coin(); G.pop(q.name + '!', P.x, P.y + 2.5, P.z, 34, '#ffd24a'); G.burst(P.x, P.y, P.z, 16, [q.c, '#fff'], 10, 0.4, 3);
             q.o.position.set(rand(-4.5, 4.5), h, rand(-1, 1)); q.o.rotation.set(Math.PI / 2, 0, rand(0, 6)); q.o.scale.setScalar(1.35); sub.add(q.o); h += 0.36; q.fixed = true;
             if (got === N) { home = true; G.banner('Fly home to Mom!'); Sfx.buy(); }

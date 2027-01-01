@@ -51,7 +51,7 @@ Progress saves automatically in the browser (`localStorage`).
 
 ## 3D World
 
-`world/` is a separate 3D game: 21 levels starring the 17 family members, each a different kind of
+`world/` is a separate 3D game: a drivable town, party night, a co-op level, a 17-character finale and 21 levels starring the 17 family members, each a different kind of
 game (Todd has two, Jacob has four). Open it from the title screen or at `/world/`. It has its own code and does not touch arena
 saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 
@@ -79,9 +79,16 @@ saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 | Brooks | Tornado Pinball | Pinball |
 | Dayne | Get to Kansas City | Truck-top highway run |
 
-Each level shows its touch or keyboard controls before it starts.
+- **Horschville** (`town.js`): opens first. Drive the HM truck to anyone's house to play their levels. Houses are boarded up until you earn a star there. 24 gold stars are hidden around town. `/world/#levels` opens the plain level list.
+- **Upgrades** (`shop.js`): stars buy five tiers each of the arena's four tracks, then the final form (`forms.js`). Spending never lowers a level's best stars. Kept in `localStorage['horsch-world-bank']`.
+- **Party night** (`party.js`): 2 to 8 players pass one device around for 60-second turns. Upgrades are switched off so turns are fair.
+- **Co-op Fire Run** (`levels/coop.js`): one drives, one hoses. Two controllers, a shared keyboard, or both halves of a touchscreen.
+- **The Family Reunion** (`levels/reunion.js`): unlocks at 20 level stars.
 
-- `world/hub.js`: character select
+Each level shows its touch or keyboard controls before it starts. Controllers work everywhere except Todd's House.
+
+- `world/hub.js`: character select and menu
+- `world/save.js`, `world/cast.js`: stars, upgrades and shared facts about the family
 - `world/engine.js`: renderer, loop, input, effects, saves, and `Walker` (the shared third-person controller)
 - `world/levels/`: one file per level; to add one, write a module like its neighbours and list it in `index.js`
 - `world/house.js`, `world/place.js`: Todd's House and its map

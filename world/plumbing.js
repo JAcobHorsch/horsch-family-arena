@@ -114,7 +114,8 @@ export const word = heavy => (heavy ? 'KA-PLUNGE!' : pick(WORDS));
 // A = plunger, B = jump, C = volleyball. Anything in `foes` with { x, y, z, r, tall, hurt(dmg, fx, fz, heavy) } can be hit.
 export class Plumber extends Walker {
   constructor(o) {
-    super('jacob', { speed: 7.2, jump: 10, dist: 7.2, pitch: 0.36, hp: 150, max: 150, en: 100, foes: [], swing: 0, swingT: 0, want: 0, comboT: 0, combo: 0, spikeT: -1, safe: 0, calm: 9, ko: 0, balls: [], ...o });
+    const U = G.up, max = 150 + U.a * 15;
+    super(o.who || 'jacob', { speed: 7.2, jump: 10, dist: 7.2, pitch: 0.36, hp: max, max, U, en: 100, foes: [], swing: 0, swingT: 0, want: 0, comboT: 0, combo: 0, spikeT: -1, safe: 0, calm: 9, ko: 0, balls: [], ...o });
   }
   near(range, arc = 9) {
     let best = null, bd = range;
@@ -123,7 +124,7 @@ export class Plumber extends Walker {
   }
   update(dt, o = {}) {
     const I = G.in;
-    this.want -= dt; this.comboT -= dt; this.safe -= dt; this.calm += dt; this.en = Math.min(100, this.en + dt * 10);
+    this.want -= dt; this.comboT -= dt; this.safe -= dt; this.calm += dt; this.en = Math.min(100, this.en + dt * (10 + this.U.s * 2));
     if (this.calm > 5) this.hp = Math.min(this.max, this.hp + dt * 9);
     if (I.aHit && !o.freeze) this.want = 0.3;
     if (this.want > 0 && !this.swing && this.stun <= 0 && this.spikeT < 0) {
@@ -131,11 +132,12 @@ export class Plumber extends Walker {
       const t = this.near(3); if (t) this.yaw = Math.atan2(t.x - this.x, t.z - this.z);
       const gap = t ? clamp((Math.hypot(t.x - this.x, t.z - this.z) - t.r - 0.9) * 6, 0, 8) : 4; this.vx = Math.sin(this.yaw) * gap; this.vz = Math.cos(this.yaw) * gap;
     }
-    if (I.cHit && !o.freeze && this.spikeT < 0 && this.stun <= 0) {
+    if (this.power) { if (I.cHit && !o.freeze && this.stun <= 0) this.power(); }
+    else if (I.cHit && !o.freeze && this.spikeT < 0 && this.stun <= 0) {
       if (this.en < 35) Sfx.denied();
       else { this.en -= 35; this.spikeT = 0; this.threw = false; this.swing = 0; this.aim = this.near(20, 1.4) || this.near(10); if (this.aim) this.yaw = Math.atan2(this.aim.x - this.x, this.aim.z - this.z); }
     }
-    G.dim('c', this.en < 35);
+    if (!this.power) G.dim('c', this.en < 35);
     if (this.swing) {
       const S = SWINGS[this.swing]; this.swingT += dt / S.dur;
       if (!this.done && this.swingT > 0.34) {
@@ -144,7 +146,7 @@ export class Plumber extends Walker {
           if (e.dead) continue;
           const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1, off = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
           if (d - e.r > (heavy ? 2.3 : 1.8) || (off > (heavy ? 1.7 : 1.25) && d > e.r + 0.7) || this.y > (e.y || 0) + (e.tall || 1.6) + 0.6 || this.y + 1.8 < (e.y || 0)) continue;
-          e.hurt(S.dmg, dx / d, dz / d, heavy, S.kb); n++;
+          e.hurt(S.dmg * (1 + this.U.w * 0.12), dx / d, dz / d, heavy, S.kb); n++;
         }
         if (n) { heavy ? Sfx.heavy() : Sfx.hit(); G.shake(heavy ? 0.3 : 0.12); G.slow(heavy ? 0.07 : 0.035, 0.1); this.en = Math.min(100, this.en + 6); }
       }
@@ -170,7 +172,7 @@ export class Plumber extends Walker {
       if (b.y < 0.2 && b.vy < 0) { b.y = 0.2; b.vy *= -0.65; }
       for (const e of this.foes) {
         if (e.dead || b.hit.has(e) || Math.hypot(b.x - e.x, b.z - e.z) > e.r + 0.5 || b.y > (e.y || 0) + (e.tall || 1.4) + 0.5) continue;
-        b.hit.add(e); b.left--; const s = Math.hypot(b.vx, b.vz) || 1; e.hurt(34, b.vx / s, b.vz / s, false, 8); Sfx.hit();
+        b.hit.add(e); b.left--; const s = Math.hypot(b.vx, b.vz) || 1; e.hurt(34 * (1 + this.U.r * 0.15), b.vx / s, b.vz / s, false, 8); Sfx.hit();
         const n = this.foes.filter(q => !q.dead && !b.hit.has(q) && Math.hypot(q.x - b.x, q.z - b.z) < 10).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         if (this.aimBall(b, n, 16)) b.life = Math.max(b.life, 1); else { b.vx *= -0.4; b.vz *= -0.4; b.vy = 6; b.life = Math.min(b.life, 0.8); }
         break;
@@ -229,6 +231,8 @@ const KIND = {
   spit: { hp: 56, size: 1, r: 0.6, tall: 1.9, speed: 2.2, dmg: 12, wind: 0.7 },
   golem: { hp: 330, size: 1, r: 1.15, tall: 3.1, speed: 2.6, dmg: 24, wind: 0.85 },
 };
+// Other levels can bring their own monsters: addMonster('ant', { hp, size, r, tall, speed, dmg, wind }, () => Mold)
+export function addMonster(kind, stats, art) { KIND[kind] = stats; ART[kind] = art; }
 
 // Runs every monster in a level. P is the Plumber; keep(body, r) holds them inside the map.
 export class Crew {

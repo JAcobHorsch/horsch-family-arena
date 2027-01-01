@@ -12,6 +12,7 @@ export default {
   keysTip: 'WASD to crawl, drag to turn, Space to jump, K to flex. You can go upside down.',
   controls: { stick: true, look: true, a: 'Jump', b: 'FLEX' },
   build() {
+    const U = G.up;
     G.sky({ top: '#1a1040', hor: '#4a2a7a', bot: '#1a1040', hemiTop: '#ffe8ff', hemiBot: '#a890e0', hemi: 2.1, sun: 1.9, fog: [90, 260], stars: 900, shadow: 16 });
     const R = seeded(91), PL = [
       { n: 'Cookie', p: [0, 0, 0], r: 6 }, { n: 'Moon Cheese', p: [22, 9, 12], r: 5 }, { n: 'Yarn Ball', p: [40, 2, -8], r: 6.5 },
@@ -36,7 +37,7 @@ export default {
     const starG = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.45 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }).translate(0, 0, -0.15); })();
     const star = new THREE.Mesh(starG, new THREE.MeshBasicMaterial({ color: '#ffd24a' })); star.visible = false; G.scene.add(star);
     const P = G.person('isla'), I3 = { n: new V(0, 1, 0), f: new V(0, 0, 1), face: new V(0, 0, 1), h: 0, vh: 0 }, tmp = new V(), side = new V(), mv = new V(), pos = new V(), mx = new THREE.Matrix4(), camP = new V(0, 12, -8), camU = new V(0, 1, 0), vel = new V();
-    let cur = 0, fly = null, got = 0, hearts = 5, safe = 0, flex = 0, cool = 0, time = 0, walked = 0, popd = 0, pitch = 0.62;
+    let cur = 0, fly = null, got = 0, hearts = 5 + Math.floor(U.a / 2), safe = 0, flex = 0, cool = 0, time = 0, walked = 0, popd = 0, pitch = 0.62;
     const tangent = (v, n) => v.addScaledVector(n, -v.dot(n)).normalize();
     const left = () => bots.filter(b => b.k === cur && b.on).length;
     const orient = (o, p, n, f) => { side.crossVectors(n, f).normalize(); tmp.crossVectors(side, n); mx.makeBasis(side, n, tmp); o.position.copy(p); o.quaternion.setFromRotationMatrix(mx); };
@@ -50,16 +51,16 @@ export default {
           if (u >= 1) { cur++; I3.n.copy(fly.b).sub(PL[cur].c).normalize(); I3.h = 0; I3.vh = 0; I3.f.copy(tangent(I3.f.clone(), I3.n)); I3.face.copy(I3.f); fly = null; vel.set(0, 0, 0); Sfx.stomp(); G.shake(0.3); G.banner(PL[cur].n); G.burst(pos.x, pos.y, pos.z, 20, ['#fff', '#ffd24a'], 5, 0.16, 3); }
         } else {
           I3.f.applyAxisAngle(I3.n, -I.lookX); pitch = clamp(pitch + I.lookY * 0.6, 0.25, 1.15);
-          side.crossVectors(I3.f, I3.n); const m = Math.min(1, Math.hypot(I.x, I.y)), sp = flex > 0.2 ? 0 : 5.2; mv.copy(I3.f).multiplyScalar(I.y).addScaledVector(side, I.x).multiplyScalar(m > 0.12 ? sp / Math.max(1, Math.hypot(I.x, I.y)) : 0);
+          side.crossVectors(I3.f, I3.n); const m = Math.min(1, Math.hypot(I.x, I.y)), sp = flex > 0.2 ? 0 : 5.2 * (1 + U.r * 0.04); mv.copy(I3.f).multiplyScalar(I.y).addScaledVector(side, I.x).multiplyScalar(m > 0.12 ? sp / Math.max(1, Math.hypot(I.x, I.y)) : 0);
           vel.lerp(mv, 1 - Math.exp(-dt * 10)); const v = vel.length();
           if (v > 0.05) { const ax = tmp.crossVectors(I3.n, vel).normalize(), an = v * dt / (pl.r + I3.h); I3.n.applyAxisAngle(ax, an).normalize(); I3.f.applyAxisAngle(ax, an); vel.applyAxisAngle(ax, an); tangent(I3.f, I3.n); vel.addScaledVector(I3.n, -vel.dot(I3.n)); if (v > 0.5) { I3.face.lerp(mv.copy(vel).normalize(), 1 - Math.exp(-dt * 12)); } walked += v * dt; if (I3.h === 0 && walked > 1.1) { walked = 0; Sfx.step(); } } tangent(I3.face, I3.n);
           if (m > 0.3) I3.f.applyAxisAngle(I3.n, -I.x * dt * 0.9);
           if (I.aHit && I3.h === 0) { I3.vh = 8; Sfx.jump(); } I3.vh -= 15 * dt; I3.h = Math.max(0, I3.h + I3.vh * dt); if (I3.h === 0) I3.vh = 0;
-          if (I.bHit && cool <= 0) { cool = 0.9; flex = 0.7; Sfx.special(); G.shake(0.2); }
+          if (I.bHit && cool <= 0) { cool = 0.9 * (1 - U.s * 0.07); flex = 0.7; Sfx.special(); G.shake(0.2); }
           pos.copy(pl.c).addScaledVector(I3.n, pl.r + I3.h); orient(P.root, pos, I3.n, I3.face);
           const w = Math.sin(t * 13) * Math.min(1, v / 3); P.pose(dt, t, { speed: 0, air: false, spikeT: -1, set: flex > 0 ? { ar: 0, al: 0, arz: -1.5, alz: 1.5, fr: -2.3, fl: -2.3 } : I3.h > 0 ? { ar: -2.6, al: -2.6, lr: -0.5, ll: 0.4 } : { hipY: 0.42, tx: 1.25, hx: -1.05, ar: -1.25 + w * 0.5, al: -1.25 - w * 0.5, lr: -0.1 + w * 0.5, ll: -0.1 - w * 0.5, sr: 1.5, sl: 1.5 } }); P.root.visible = safe <= 0 || Math.sin(t * 40) > -0.3;
           for (const b of bun) { if (!b.on || b.k !== cur) continue; b.hop += dt; const gap = tmp.copy(pos).sub(b.m.position); const d = gap.length(), close = d < 7 && Math.sin(b.hop) > -0.6; if (close) { gap.addScaledVector(b.n, -gap.dot(b.n)).normalize(); b.f.lerp(gap, dt * 3); } tangent(b.f, b.n); const s = (close ? 2.9 : 1.5) * dt / pl.r, a = side.crossVectors(b.n, b.f).normalize().clone(); b.n.applyAxisAngle(a, s).normalize(); b.f.applyAxisAngle(a, s);
-            if (d < (flex > 0.35 ? 3.3 : 0)) { b.on = false; G.scene.remove(b.m); popd++; Sfx.coin(); G.pop('POOF!', b.m.position.x, b.m.position.y, b.m.position.z, 32, '#ffd24a'); G.burst(b.m.position.x, b.m.position.y, b.m.position.z, 20, ['#b8b0cc', '#fff'], 4, 0.2, 0); } else if (d < 0.95 && safe <= 0 && I3.h < 0.9) { hearts--; safe = 1.6; Sfx.hurt(); G.flash(); I3.vh = 6; I3.h = 0.01; G.pop('Achoo!', pos.x, pos.y, pos.z, 30); } }
+            if (d < (flex > 0.35 ? 3.3 + U.w * 0.3 : 0)) { b.on = false; G.scene.remove(b.m); popd++; Sfx.coin(); G.pop('POOF!', b.m.position.x, b.m.position.y, b.m.position.z, 32, '#ffd24a'); G.burst(b.m.position.x, b.m.position.y, b.m.position.z, 20, ['#b8b0cc', '#fff'], 4, 0.2, 0); } else if (d < 0.95 && safe <= 0 && I3.h < 0.9) { hearts--; safe = 1.6; Sfx.hurt(); G.flash(); I3.vh = 6; I3.h = 0.01; G.pop('Achoo!', pos.x, pos.y, pos.z, 30); } }
           for (const b of bots) if (b.on && b.k === cur && b.m.position.distanceTo(pos) < 1.35) { b.on = false; b.m.visible = false; got++; Sfx.coin(); G.pop(left() ? `${left()} to go` : 'All of them!', pos.x, pos.y + 1, pos.z, 26, '#ffd24a'); G.burst(pos.x, pos.y, pos.z, 12, ['#fff', '#4adbe8'], 4, 0.14, 2); if (!left()) { if (cur === PL.length - 1) { G.win(hearts >= 5 ? 3 : hearts >= 3 ? 2 : 1, `Six worlds, ${got} bottles and ${popd} dust bunnies in ${Math.round(time)} seconds. Nap time.`); return; } tmp.copy(PL[cur + 1].c).sub(pl.c).normalize(); star.userData.n = tmp.clone(); star.visible = true; Sfx.buy(); G.banner('Find the star!'); } }
           if (star.visible && star.position.distanceTo(pos) < 1.9) { star.visible = false; const d = star.userData.n, nx = PL[cur + 1]; fly = { t: 0, a: pos.clone(), b: nx.c.clone().addScaledVector(d, -nx.r), up: I3.n.clone().addScaledVector(d, -I3.n.dot(d) * 0.5) }; if (fly.up.length() < 0.2) fly.up.set(0, 1, 0); Sfx.ascend(); }
         }

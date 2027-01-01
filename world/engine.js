@@ -3,6 +3,7 @@
 // build() fills G.scene and returns { update(dt, t) }; it finishes by calling G.win(stars, text) or G.lose(text).
 import * as THREE from 'three';
 import { Person, Mold, matWorld } from './art.js';
+import { Save, NO_POWER } from './save.js';
 
 export const $ = id => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,15 +33,7 @@ function resize() {
 
 /* ------------------------------ saves ------------------------------ */
 
-const KEY = 'horsch-world';
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { /* storage blocked: play without saving */ }
-export const stars = id => clamp(saved[id] | 0, 0, 3);
-function saveStars(id, n) {
-  if (n <= stars(id)) return;
-  saved[id] = n;
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* see above */ }
-}
+export const stars = Save.best;
 
 /* ------------------------------ sound ------------------------------ */
 
@@ -56,7 +49,9 @@ $('mute').addEventListener('click', () => {
 /* ------------------------------ input ------------------------------ */
 
 const keys = {}, stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0, moved: 0 }, sides = new Map();
-const input = { x: 0, y: 0, lookX: 0, lookY: 0, a: false, b: false, c: false, aHit: false, bHit: false, cHit: false };
+// x2, y2 and a2 belong to the second player, in levels with controls.two
+const input = { x: 0, y: 0, lookX: 0, lookY: 0, a: false, b: false, c: false, aHit: false, bHit: false, cHit: false, x2: 0, y2: 0, a2: false, tab: 0 };
+const stick2 = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
 const held = { a: false, b: false, c: false };
 const press = n => { if (!held[n]) input[n + 'Hit'] = true; held[n] = true; };
 const AKEYS = ['Space', 'Enter'], BKEYS = ['KeyJ', 'KeyK', 'KeyE', 'ShiftLeft', 'ShiftRight'];
@@ -67,7 +62,7 @@ const keyFor = code => {
 };
 function releaseAll() {
   for (const k in keys) keys[k] = false;
-  held.a = held.b = held.c = false; stick.id = look.id = null; stick.x = stick.y = 0; sides.clear(); $('stick').style.display = 'none';
+  held.a = held.b = held.c = false; stick2.id = null; stick2.x = stick2.y = 0; $('stick2').style.display = 'none'; stick.id = look.id = null; stick.x = stick.y = 0; sides.clear(); $('stick').style.display = 'none';
   for (const b of ['bA', 'bB', 'bC']) $(b).classList.remove('down');
 }
 for (const [id, n] of [['bA', 'a'], ['bB', 'b'], ['bC', 'c']]) {
@@ -80,6 +75,7 @@ canvas.addEventListener('pointerdown', e => {
   const c = level.controls;
   if (c.taps === 'sides') { const n = e.clientX < innerWidth / 2 ? 'a' : 'b'; sides.set(e.pointerId, n); press(n); return; }
   if (c.taps === 'a') { press('a'); held.a = false; return; }
+  if (c.two && e.clientX > innerWidth / 2 && stick2.id === null) { Object.assign(stick2, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); const s = $('stick2'); s.style.display = 'block'; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstElementChild.style.transform = ''; return; }
   const mouseLook = c.look && e.pointerType === 'mouse';
   if (c.stick && !mouseLook && stick.id === null && (!c.look || e.clientX < innerWidth * 0.48)) {
     Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
@@ -87,7 +83,10 @@ canvas.addEventListener('pointerdown', e => {
   } else if (c.look && look.id === null) Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 });
 });
 canvas.addEventListener('pointermove', e => {
-  if (e.pointerId === stick.id) {
+  if (e.pointerId === stick2.id) {
+    let dx = e.clientX - stick2.ox, dy = e.clientY - stick2.oy; const k = Math.min(1, 54 / (Math.hypot(dx, dy) || 1));
+    dx *= k; dy *= k; stick2.x = dx / 54; stick2.y = -dy / 54; $('stick2').firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
+  } else if (e.pointerId === stick.id) {
     let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
     const k = Math.min(1, 54 / (Math.hypot(dx, dy) || 1));
     dx *= k; dy *= k; stick.x = dx / 54; stick.y = -dy / 54;
@@ -100,6 +99,7 @@ canvas.addEventListener('pointermove', e => {
 });
 function lift(e) {
   if (sides.has(e.pointerId)) { const n = sides.get(e.pointerId); sides.delete(e.pointerId); if (![...sides.values()].includes(n)) held[n] = false; }
+  if (e.pointerId === stick2.id) { stick2.id = null; stick2.x = stick2.y = 0; $('stick2').style.display = 'none'; }
   if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').style.display = 'none'; }
   if (e.pointerId === look.id) { if (e.type === 'pointerup' && e.pointerType === 'mouse' && look.moved < 6) { press(level.controls.click || 'a'); held.a = held.b = false; } look.id = null; }
 }
@@ -109,7 +109,8 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (/^(Arrow|Space)/.test(e.code) && G.mode !== 'hub') e.preventDefault();
   if (e.repeat || !level) return;
-  if (e.code === 'Escape') return openHub();
+  if (e.code === 'Escape') return leave();
+  if (G.mode === 'play' && (e.code === 'KeyQ' || e.code === 'KeyE') && level.controls.tabs) input.tab = e.code === 'KeyQ' ? -1 : 1;
   if (G.mode === 'intro' && /Space|Enter/.test(e.code)) { e.preventDefault(); return startPlay(); }
   if (G.mode !== 'play') return;
   keys[e.code] = true;
@@ -118,11 +119,54 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; const n = level && keyFor(e.code); if (n) held[n] = false; });
 function readInput(dt) {
-  const k = c => (keys[c] ? 1 : 0), L = level.controls.look;
+  const k = c => (keys[c] ? 1 : 0), two = level.controls.two, L = level.controls.look || two;
   input.x = clamp(stick.x + k('KeyD') - k('KeyA') + (L ? 0 : k('ArrowRight') - k('ArrowLeft')), -1, 1);
   input.y = clamp(stick.y + k('KeyW') - k('KeyS') + (L ? 0 : k('ArrowUp') - k('ArrowDown')), -1, 1);
-  if (L) { input.lookX += (k('ArrowRight') - k('ArrowLeft')) * dt * 2.2; input.lookY += (k('ArrowDown') - k('ArrowUp')) * dt * 1.3; }
+  if (two) {
+    // Second player: the other half of the screen, the arrow keys, pad two, or pad one's right stick.
+    const q = pads[1] || {}, p = pads[0] || {};
+    input.x2 = clamp(stick2.x + k('ArrowRight') - k('ArrowLeft') + (q.x || 0) + (q.rx || 0) + (pads[1] ? 0 : p.rx || 0), -1, 1);
+    input.y2 = clamp(stick2.y + k('ArrowUp') - k('ArrowDown') + (q.y || 0) - (q.ry || 0) - (pads[1] ? 0 : p.ry || 0), -1, 1);
+    input.a2 = Math.hypot(input.x2, input.y2) > 0.25 || !!q.any;
+  } else if (L) { input.lookX += (k('ArrowRight') - k('ArrowLeft')) * dt * 2.2; input.lookY += (k('ArrowDown') - k('ArrowUp')) * dt * 1.3; }
   input.a = held.a; input.b = held.b; input.c = held.c;
+  const p = pads[0];
+  if (p) {
+    input.x = clamp(input.x + p.x, -1, 1); input.y = clamp(input.y + p.y, -1, 1);
+    if (!two) { input.lookX += p.rx * dt * 3; input.lookY += p.ry * dt * 1.8; }
+    for (const n of ['a', 'b', 'c']) { input[n] = input[n] || p[n]; if (p[n] && !p.was[n]) input[n + 'Hit'] = true; }
+    if (p.tab && !p.was.tab) input.tab = p.tab;
+  }
+}
+
+/* ------------------------------ gamepads ------------------------------ */
+
+// Standard layout. A, B and X are a, b and c; the triggers double as gas and brake or the two flippers.
+const pads = [null, null];
+const DEAD = v => (Math.abs(v) < 0.16 ? 0 : v);
+let menuCool = 0;
+function readPads(dt) {
+  const list = navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length > 9) : [];
+  for (let i = 0; i < 2; i++) {
+    const g = list[i], was = pads[i] || {};
+    if (!g) { pads[i] = null; continue; }
+    const b = n => !!(g.buttons[n] && g.buttons[n].pressed), sides = level && level.controls.taps === 'sides';
+    const q = { x: clamp(DEAD(g.axes[0]) + b(15) - b(14), -1, 1), y: clamp(-DEAD(g.axes[1]) + b(12) - b(13), -1, 1), rx: DEAD(g.axes[2] || 0), ry: DEAD(g.axes[3] || 0), start: b(9), any: b(0) || b(7),
+      a: sides ? b(4) || b(6) || b(14) : b(0) || b(7), b: sides ? b(5) || b(7) || b(1) : b(1) || b(6), c: !sides && (b(2) || b(3)), tab: sides ? 0 : b(5) - b(4) };
+    q.was = { a: was.a, b: was.b, c: was.c, start: was.start, tab: was.tab, x: was.x || 0, y: was.y || 0 }; pads[i] = q;
+  }
+  const p = pads[0] || pads[1];
+  menuCool -= dt;
+  if (!p) return;
+  if (p.start && !p.was.start && level) { leave(); return; }
+  if (G.mode === 'play' && !document.querySelector('.sheet:not(.off)')) return;
+  // in menus the stick walks between buttons
+  const open = [...document.querySelectorAll('.sheet')].filter(s => !s.classList.contains('off')).pop() || (G.mode === 'hub' ? $('hub') : null);
+  if (!open) return;
+  const all = [...open.querySelectorAll('button, a')].filter(e => e.offsetParent && !e.disabled), cur = all.indexOf(document.activeElement);
+  const d = Math.abs(p.x) > 0.5 ? Math.sign(p.x) : Math.abs(p.y) > 0.5 ? -Math.sign(p.y) : 0;
+  if (d && menuCool <= 0) { menuCool = 0.2; (all[(cur + d + all.length) % all.length] || all[0]).focus(); } else if (!d) menuCool = 0;
+  if (p.a && !p.was.a) (cur >= 0 ? all[cur] : open.querySelector('.go') || all[0])?.click();
 }
 
 /* ------------------------------ effects ------------------------------ */
@@ -249,7 +293,9 @@ export const G = {
   later(t, fn) { timers.push({ t, fn }); },
   after(fn) { afterRender = fn; },
   music, rand, pick,
-  person(id) { const p = new Person(id); G.scene.add(p.root); return p; },
+  // plain: true skips the final form even if it has been bought
+  person(id, plain) { const p = new Person(id, !plain && !referee && Save.tiers(id).form); G.scene.add(p.root); return p; },
+  up: NO_POWER, save: Save,
   win(n, text, extra) { finish(clamp(n, 1, 3), text, extra); },
   lose(text, extra) { finish(0, text, extra); },
 };
@@ -265,6 +311,7 @@ export function shift(s, x, y, z) { s.dx = x - s.x; s.dy = y - s.y; s.dz = z - s
 export class Walker {
   constructor(id, o = {}) {
     this.p = G.person(id);
+    this.id = id;
     Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, r: 0.34, speed: 6.4, jump: 9, grav: 24, dist: 6.4, camYaw: 0, pitch: 0.32, solids: [], floor: -1e9, coyote: 0, buf: 0, idle: 9, fall: -0, stun: 0, pose: {}, h: 1.75 * this.p.size }, o);
     this.cx = this.x; this.cy = this.y + this.h; this.cz = this.z;
   }
@@ -351,36 +398,53 @@ function newScene() {
   camera.up.set(0, 1, 0); camera.near = 0.1; makeBits(G.scene); resize();
 }
 const show = (id, on) => $(id).classList.toggle('off', !on);
-let hub = null;
+let hub = null, referee = null, home = null;
 export function setHub(h) { hub = h; }
+// Where "Levels" and Escape lead: the line-up, unless the level was entered from town.
+export function setHome(f) { home = f; }
+export function leave() { if (G.mode === 'menu' && level && level.close) level.close(); else if (referee) { const r = referee; referee = null; $('clock').textContent = ''; r.quit(); } else if (home && !(level && level.town)) home(); else openHub(); }
+// A referee times the next level and takes its result instead of the star bank: { time, done({ n, left }), quit() }.
+export function setReferee(r) { referee = r; if (!r) $('clock').textContent = ''; }
 export function openHub() {
-  releaseAll(); newScene(); level = null; G.mode = 'hub'; run = hub.build(G);
-  for (const id of ['hud', 'intro', 'result']) show(id, false);
+  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; G.mode = 'hub'; run = hub.build(G);
+  for (const e of document.querySelectorAll('.sheet, #hud, #team, #map')) e.classList.add('off');
   show('hub', true); music('campaign-map');
 }
 export function openLevel(L) {
-  releaseAll(); newScene(); level = L; G.mode = 'intro';
-  show('hub', false); show('result', false); show('hud', false); show('meter', false); G.stat('');
+  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
+  for (const e of document.querySelectorAll('.sheet, #team, #map')) e.classList.add('off');
+  show('hub', false); show('hud', false); show('meter', false); G.stat('');
   run = L.build(G); input.lookX = input.lookY = 0;
   run.update(0.0001, 0);
   const c = L.controls;
+  $('hud').classList.toggle('two', !!c.two);
   show('bA', !!c.a && !c.taps); show('bB', !!c.b && !c.taps); show('bC', !!c.c && !c.taps); if (c.c) G.label('c', c.c); G.dim('c', false); if (c.a) G.label('a', c.a); if (c.b) G.label('b', c.b); G.dim('a', false); G.dim('b', false);
-  $('introTitle').textContent = L.title; $('introKind').textContent = L.kind; $('introLine').textContent = L.line; $('introGoal').textContent = L.goal;
+  $('tip').textContent = ''; $('tip').style.color = ''; $('pad').style.visibility = ''; $('introTitle').textContent = L.title; $('introKind').textContent = L.kind; $('introLine').textContent = L.line; $('introGoal').textContent = L.goal;
   $('introTip').textContent = matchMedia('(hover:hover) and (pointer:fine)').matches ? L.keysTip : L.tip;
   drawFace($('introFace'), L.id, L.expr || 'determined', 1);
-  $('hudName').textContent = L.title;
-  show('intro', true);
+  $('hudName').textContent = L.title; $('quit').textContent = L.town ? 'Menu' : referee ? 'Quit' : home ? 'Town' : 'Levels'; $('introBack').textContent = $('resHub').textContent = home ? 'Town' : 'Levels';
+  if (L.town || referee) startPlay(); else show('intro', true);
 }
-function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = input.cHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
+// Puts a sheet over the running level (or a scene built just for it) and stops play until resume().
+export function openSheet(id) { releaseAll(); for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); show(id, true); G.mode = 'menu'; }
+export function resume() { for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); input.aHit = input.bHit = input.cHit = false; G.mode = 'play'; }
+export function openScene(L) {
+  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER;
+  for (const e of document.querySelectorAll('.sheet, #hud, #hub, #team, #map')) e.classList.add('off');
+  run = L.build(G); music(L.music || 'campaign-map');
+}
+export function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = input.cHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
 function finish(n, text, extra) {
   if (G.mode !== 'play') return;
   G.mode = 'over'; releaseAll();
-  if (n) { saveStars(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
+  if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
+  let pay = 0;
+  if (n) { pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
   const done = level;
   setTimeout(() => {
     if (level !== done || G.mode !== 'over') return;
     $('resTitle').textContent = n ? (n === 3 ? 'Perfect!' : 'You did it!') : 'So close!';
-    $('resText').textContent = text;
+    $('resText').textContent = text; $('resPay').textContent = pay ? `+${pay} star${pay > 1 ? 's' : ''} to spend. You have ${Save.bank}.` : '';
     $('resStars').innerHTML = [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
     $('resExtra').replaceChildren(...(extra ? [extra] : []));
     drawFace($('resFace'), done.id, n ? 'smug' : 'hurt', 1);
@@ -388,10 +452,10 @@ function finish(n, text, extra) {
   }, 1400);
 }
 $('introGo').addEventListener('click', startPlay);
-$('introBack').addEventListener('click', openHub);
-$('quit').addEventListener('click', openHub);
+$('introBack').addEventListener('click', leave);
+$('quit').addEventListener('click', leave);
 $('resAgain').addEventListener('click', () => openLevel(level));
-$('resHub').addEventListener('click', openHub);
+$('resHub').addEventListener('click', leave);
 $('resNext').addEventListener('click', () => hub.next(level));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); MUSIC.stop(0.1); } else if (mood && !muted && unlocked) MUSIC.play(mood); });
 let unlocked = false;
@@ -402,13 +466,17 @@ addEventListener('pointerdown', () => { if (unlocked) return; unlocked = true; S
 export function tick(raw) {
   let dt = raw;
   if (slowT > 0) { slowT -= raw; dt *= slowK; }
+  readPads(raw);
+  if (!G.scene) return;
   G.time += dt;
   if (G.mode === 'play') {
     readInput(raw);
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); }
     if (run && G.mode === 'play') run.update(dt, G.time);
-    input.aHit = input.bHit = input.cHit = false; input.lookX = input.lookY = 0;
+    if (referee && G.mode === 'play') { referee.time -= raw; $('clock').textContent = Math.max(0, Math.ceil(referee.time)); $('clock').classList.toggle('late', referee.time < 10); if (referee.time <= 0) { G.banner('Time!'); finish(0, ''); } }
+    input.tab = 0; input.aHit = input.bHit = input.cHit = false; input.lookX = input.lookY = 0;
   } else if (G.mode === 'hub') run.update(dt, G.time);
+  else if (G.mode === 'menu' && run && run.idle) run.idle(dt, G.time);
   else if (G.mode === 'over' && run.over) run.over(dt, G.time);
   else if (G.mode === 'intro' && run.intro) run.intro(dt, G.time);
   stepBits(dt);

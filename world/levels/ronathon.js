@@ -11,6 +11,7 @@ export default {
   keysTip: 'WASD to move, drag to look, Space to jump, K to shout.',
   controls: { stick: true, look: true, a: 'Jump', b: 'SHOUT' },
   build() {
+    const U = G.up;
     G.sky({ top: '#3a2a8a', hor: '#ff9a7a', bot: '#6a3a8a', fog: [60, 200], clouds: -45, cloudTint: '#ffc0a8', shadow: 24, stars: 120 });
     const R0 = 15, lot = new THREE.Group(), rings = []; G.scene.add(lot);
     const cols = ['#4a4e5c', '#545868', '#4a4e5c', '#545868'];
@@ -34,17 +35,17 @@ export default {
       m.scale.setScalar(k); G.scene.add(m); return { m, k, big };
     };
     const vans = [], WAVES = [3, 4, 6, 7, 1];
-    let wave = -1, hearts = 5, cool = 0, size = R0, safe = 0, wait = 1, out = 0, ringT = 1;
+    let wave = -1, hearts = 5 + Math.floor(U.a / 2), cool = 0, size = R0, safe = 0, wait = 1, out = 0, ringT = 1;
     const shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true })); G.scene.add(shock);
     const spawn = (i, n, big) => { const a = i / n * TAU + rand(0, 0.5), v = mkVan(big); Object.assign(v, { x: Math.sin(a) * (size - 2.5), z: Math.cos(a) * (size - 2.5), y: 14 + i * 2.5, vx: 0, vz: 0, vy: 0, yaw: a + Math.PI, st: 'drop', t: 0, hit: 0, spin: 0 }); vans.push(v); };
     const hurt = (fx, fz, v) => { if (safe > 0) return; hearts--; safe = 1.5; P.stun = 0.5; P.vx = fx; P.vz = fz; P.vy = 5; P.on = null; Sfx.hurt(); G.shake(0.5); G.flash(); G.pop(['Sign here!', 'Great mileage!', 'So roomy!', 'Low monthly!'][Math.floor(rand(0, 4))], P.x, P.y + 2.5, P.z, 32, '#ff8a7a'); };
     return {
-      state: { P, vans, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; } },
+      state: { P, vans, get out() { return out; }, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; } },
       update(dt, t) {
         cool -= dt; safe -= dt; ringT = Math.min(1, ringT + dt * 2.6);
         if (G.in.bHit && cool <= 0) {
-          cool = 0.85; ringT = 0; Sfx.screech(); G.shake(0.3); G.pop(['NO!', 'I SAID NO!', 'JUST LOOKING!', 'NOT TODAY!'][Math.floor(rand(0, 4))], P.x, P.y + 2.6, P.z, 42, '#ffd24a');
-          for (const v of vans) { const dx = v.x - P.x, dz = v.z - P.z, d = Math.hypot(dx, dz) || 1; if (v.st !== 'fall' && v.y < 3 && d < 6.2 * (v.big ? 1.25 : 1)) { const f = (1.25 - d / 9) * (v.big ? 11 : 21); v.vx = v.vx * 0.3 + dx / d * f; v.vz = v.vz * 0.3 + dz / d * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } }
+          cool = 0.85 * (1 - U.s * 0.07); ringT = 0; Sfx.screech(); G.shake(0.3); G.pop(['NO!', 'I SAID NO!', 'JUST LOOKING!', 'NOT TODAY!'][Math.floor(rand(0, 4))], P.x, P.y + 2.6, P.z, 42, '#ffd24a');
+          for (const v of vans) { const dx = v.x - P.x, dz = v.z - P.z, d = Math.hypot(dx, dz) || 1; if (v.st !== 'fall' && v.y < 3 && d < 6.2 * (1 + U.r * 0.05) * (v.big ? 1.25 : 1)) { const f = (1.25 - d / 9) * (v.big ? 11 : 21) * (1 + U.w * 0.06); v.vx = v.vx * 0.3 + dx / d * f; v.vz = v.vz * 0.3 + dz / d * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } }
         }
         G.dim('b', cool > 0); shock.position.set(P.x, P.y + 0.7, P.z); shock.scale.setScalar(0.5 + ringT * 6); shock.material.opacity = 1 - ringT;
         for (const s of rings) if (s.t >= 0) { s.t += dt; if (s.t < 1.6) s.o.position.y = Math.sin(s.t * 50) * 0.05; else { s.vy -= 16 * dt; s.o.position.y += s.vy * dt; s.o.rotation.x += dt * 0.15; } if (s.t > 1.6 && size > s.b - 3) size = floor.r = s.b - 3; }
