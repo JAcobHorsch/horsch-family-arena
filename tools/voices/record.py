@@ -11,6 +11,7 @@ Nobody's real voice is copied: cast.json describes each voice, the model makes u
 import json, os, subprocess, sys, time
 from pathlib import Path
 
+import librosa
 import numpy as np
 import soundfile
 import torch
@@ -34,12 +35,28 @@ def make(seed, **options):
     return sound[max(0, heard[0] - rate // 20) : heard[-1] + rate // 8] if len(heard) else sound
 
 
+def pitch(sound):
+    f, _, _ = librosa.pyin(librosa.resample(sound, orig_sr=rate, target_sr=16000), fmin=55, fmax=700, sr=16000, frame_length=1024, hop_length=512)
+    return float(np.nanmedian(f)) if np.isfinite(f).any() else 0.0
+
+
 def sample(who):
+    """The model doesn't always listen to the description, so it gets a few tries to land in the right pitch range."""
     path, c = HERE / "samples" / f"{who}.wav", CAST[who]
     if not path.exists():
         path.parent.mkdir(exist_ok=True)
-        soundfile.write(path, make(c.get("seed", 7), text=f"({c['voice']}){c['sample']}"), rate)
-        print("SAMPLE", who, flush=True)
+        low, high, best = *c["hz"], None
+        for seed in range(c.get("seed", 7), c.get("seed", 7) + 6):
+            sound = make(seed, text=f"({c['voice']}){c['sample']}")
+            hz = pitch(sound)
+            off = max(low - hz, hz - high, 0)
+            print("TRY", who, seed, round(hz), f"{len(sound) / rate:.1f}s", flush=True)
+            if best is None or off < best[0]:
+                best = (off, sound, hz)
+            if not off:
+                break
+        soundfile.write(path, best[1], rate)
+        print("SAMPLE", who, round(best[2]), c["hz"], flush=True)
     return str(path)
 
 
