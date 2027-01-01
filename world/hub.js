@@ -8,6 +8,8 @@ import { COLORS, nameOf, arena } from './cast.js';
 import { openTown, townSpot, REUNION_STARS } from './town.js';
 import { openShop, onForm } from './shop.js';
 import { openParty } from './party.js';
+import { openStation } from './station.js';
+import { cleanCode } from './net.js';
 
 // one pedestal per person; some people have several levels
 const CAST = [...new Set(LEVELS.map(L => L.id))].map(id => ({ id, levels: LEVELS.filter(L => L.id === id), sub: 0 }));
@@ -108,10 +110,11 @@ addEventListener('keydown', e => {
 const jump = id => { const i = CAST.findIndex(c => c.id === id); if (i >= 0) select(i, true); };
 $('goTown').addEventListener('click', () => { Save.who = CAST[at].id; openTown(townSpot()); });
 $('goParty').addEventListener('click', () => openParty(openHub));
-$('goCoop').addEventListener('click', () => openLevel(COOP));
+$('goCoop').addEventListener('click', () => openStation(openHub));
 $('goReunion').addEventListener('click', () => openLevel(REUNION));
 $('goShop').addEventListener('click', () => openShop(CAST[at].id, openHub));
 // a final form gets its own curtain call
 onForm(id => { at = CAST.findIndex(c => c.id === id); openHub(); G.banner(arena(id).finalForm.name); for (let k = 0; k < 4; k++) setTimeout(() => G.mode === 'hub' && G.burst(at * GAP + G.rand(-1, 1), 2.5, 0.5, 40, ['#ffd24a', '#fff', COLORS[id]], 6, 0.16), k * 300); });
-Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION }, openTown, openParty, openShop, Save, jump });
-if (location.hash === '#levels') openHub(); else openTown(); boot();
+Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION }, openTown, openParty, openStation, openShop, Save, jump });
+const invite = cleanCode(new URLSearchParams(location.search).get('join'));
+if (invite) openStation(() => openTown('coop'), invite); else if (location.hash === '#levels') openHub(); else openTown(); boot();

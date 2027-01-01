@@ -82,7 +82,8 @@ saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 - **Horschville** (`town.js`): opens first. Drive the HM truck to anyone's house to play their levels. Houses are boarded up until you earn a star there. 24 gold stars are hidden around town. `/world/#levels` opens the plain level list.
 - **Upgrades** (`shop.js`): stars buy five tiers each of the arena's four tracks, then the final form (`forms.js`). Spending never lowers a level's best stars. Kept in `localStorage['horsch-world-bank']`.
 - **Party night** (`party.js`): 2 to 8 players pass one device around for 60-second turns. Upgrades are switched off so turns are fair.
-- **Co-op Fire Run** (`levels/coop.js`): one drives, one hoses. Two controllers, a shared keyboard, or both halves of a touchscreen.
+- **Co-op Fire Run** (`station.js`, `levels/coop.js`, `net.js`): up to four phones. The fire station shows a QR code (`/world/?join=CODE`); two players share a truck and a third or fourth brings a second one. Also playable on one device with two controllers, a shared keyboard, or both halves of a touchscreen.
+  - Phones find each other through PeerJS's free public server, then talk directly over WebRTC. Only the chosen character and game moves are sent. Each driver's phone moves its own truck, each hose player's phone aims, and the host phone runs the fires.
 - **The Family Reunion** (`levels/reunion.js`): unlocks at 20 level stars.
 
 Each level shows its touch or keyboard controls before it starts. Controllers work everywhere except Todd's House.
@@ -94,7 +95,7 @@ Each level shows its touch or keyboard controls before it starts. Controllers wo
 - `world/house.js`, `world/place.js`: Todd's House and its map
 - `world/plumbing.js`: shared by Jacob's levels: the HM truck, his moves and the sewer monsters
 - `world/art.js`: 3D characters and the geometry builder
-- `world/vendor/`: Three.js r170 (MIT), stored locally so there is still no build step
+- `world/vendor/`: Three.js r170, PeerJS 1.5.5 and qrcode-generator 1.5.2 (all MIT), stored locally so there is still no build step
 
 ## Dev notes
 

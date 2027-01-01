@@ -423,6 +423,8 @@ export function openLevel(L) {
   $('introTip').textContent = matchMedia('(hover:hover) and (pointer:fine)').matches ? L.keysTip : L.tip;
   drawFace($('introFace'), L.id, L.expr || 'determined', 1);
   $('hudName').textContent = L.title; $('quit').textContent = L.town ? 'Menu' : referee ? 'Quit' : home ? 'Town' : 'Levels'; $('introBack').textContent = $('resHub').textContent = home ? 'Town' : 'Levels';
+  // a level played with other phones goes back to their shared lobby, and only the host can start another
+  if (L.room) $('quit').textContent = 'Leave'; show('resAgain', !L.room); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Back to the station' : 'Next';
   if (L.town || referee) startPlay(); else show('intro', true);
 }
 // Puts a sheet over the running level (or a scene built just for it) and stops play until resume().

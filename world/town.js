@@ -5,9 +5,10 @@ import { G, Walker, $, clamp, damp, rand, wrap, seeded, openLevel, openSheet, re
 import { Truck, pushOut } from './plumbing.js';
 import { Save } from './save.js';
 import { COLORS, nameOf } from './cast.js';
-import { LEVELS, COOP, REUNION } from './levels/index.js';
+import { LEVELS, REUNION } from './levels/index.js';
 import { openShop } from './shop.js';
 import { openParty } from './party.js';
+import { openStation } from './station.js';
 
 const TAU = Math.PI * 2, HALF = Math.PI / 2, ROADS = [-75, -25, 25, 75], EDGE = 88;
 export const REUNION_STARS = 20;
@@ -15,7 +16,7 @@ const E1 = [[10, 40, 0, -1], [-10, 40, 0, -1], [10, -40, 0, 1], [-10, -40, 0, 1]
 const E2 = []; for (const a of [1, -1]) for (const b of [1, -1]) E2.push([a * 40, b * 40, -a, 0], [a * 60, b * 40, 0, -b], [a * 40, b * 60, -a, 0]);
 // who lives where: the near ring first, then the corners
 const WHERE = ['jacob', 'shop', 'party', 'todd', 'tim', 'coop', 'sonya', 'samantha', 'hayes', 'jerod', 'levi', 'jordan', 'brooks', 'cassandra', 'addi', 'isla', 'erika', 'ronathon', 'myah', 'dayne'];
-const PLACE = { shop: ['Star Shop', '#ffd24a'], party: ['Party Night', '#ff6ab0'], coop: ['Co-op Fire Run', '#ff7a2c'] };
+const PLACE = { shop: ['Star Shop', '#ffd24a'], party: ['Party Night', '#ff6ab0'], coop: ['Co-op Fire Station', '#ff7a2c'] };
 const SIGNS = { todd: 'DONUTS', sonya: 'LIBRARY', jordan: 'PHOTOS', jerod: '3D PRINTS', jacob: 'HM PLUMBING', samantha: 'CHICKENS', cassandra: 'LITTLE BEAR SUBS', erika: 'RESTROOMS', levi: 'FULL SEND GARAGE', ronathon: 'NO MINIVANS', tim: 'FIRE STATION', myah: 'LAUNDRY', isla: 'NURSERY', hayes: 'MECH HANGAR', addi: 'ICE CASTLE', brooks: 'PINBALL', dayne: 'MOVING TO KC', shop: 'STAR SHOP', party: 'PARTY NIGHT', coop: 'CO-OP' };
 const starGeo = () => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + HALF, r = i % 2 ? 0.45 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15); };
 
@@ -125,7 +126,7 @@ const TOWN = {
       spot = p.id; Sfx.door(); T.vx = T.vz = 0;
       if (p.id === 'shop') return openShop(who, () => openTown('shop'));
       if (p.id === 'party') return openParty(() => openTown('party'));
-      if (p.id === 'coop') { setHome(() => openTown('coop')); return openLevel(COOP); }
+      if (p.id === 'coop') return openStation(() => openTown('coop'));
       if (p.id === 'reunion') { if (!open) { Sfx.denied(); G.banner(`${REUNION_STARS - stars} more stars`); return; } setHome(() => openTown('reunion')); return openLevel(REUNION); }
       openDoor(p.id);
     }
