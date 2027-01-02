@@ -34,18 +34,22 @@ export default {
         .rod(-0.8, 0.35, 1, 0.35, 0.35, 0.25, '#1c1c22', { rz: Math.PI / 2 }).rod(0.8, 0.35, 1, 0.35, 0.35, 0.25, '#1c1c22', { rz: Math.PI / 2 }).rod(-0.8, 0.35, -1.1, 0.35, 0.35, 0.25, '#1c1c22', { rz: Math.PI / 2 }).rod(0.8, 0.35, -1.1, 0.35, 0.35, 0.25, '#1c1c22', { rz: Math.PI / 2 }).mesh(matWorld));
       m.scale.setScalar(k); G.scene.add(m); return { m, k, big };
     };
-    const vans = [], WAVES = [3, 4, 6, 7, 1];
+    const vans = [], more = G.pals.length, WAVES = [3 + more, 4 + more, 6 + more, 7 + more, 1];
     let wave = -1, hearts = 5 + Math.floor(U.a / 2), cool = 0, size = R0, safe = 0, wait = 1, out = 0, ringT = 1;
     const shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.13, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true })); G.scene.add(shock);
     const spawn = (i, n, big) => { const a = i / n * TAU + rand(0, 0.5), v = mkVan(big); Object.assign(v, { x: Math.sin(a) * (size - 2.5), z: Math.cos(a) * (size - 2.5), y: 14 + i * 2.5, vx: 0, vz: 0, vy: 0, yaw: a + Math.PI, st: 'drop', t: 0, hit: 0, spin: 0 }); vans.push(v); };
     const hurt = (fx, fz, v) => { if (safe > 0) return; hearts--; safe = 1.5; P.stun = 0.5; P.vx = fx; P.vz = fz; P.vy = 5; P.on = null; Sfx.hurt(); G.shake(0.5); G.flash(); G.pop(['Sign here!', 'Great mileage!', 'So roomy!', 'Low monthly!'][Math.floor(rand(0, 4))], P.x, P.y + 2.5, P.z, 32, '#ff8a7a'); };
+    const yelp = f => G.pop(['NO!', 'I SAID NO!', 'JUST LOOKING!', 'NOT TODAY!'][Math.floor(rand(0, 4))], f.x, f.y + 2.6, f.z, 42, '#ffd24a');
+    const blast = (o, r, w) => { for (const v of vans) { const dx = v.x - o.x, dz = v.z - o.z, d = Math.hypot(dx, dz) || 1; if (v.st !== 'fall' && v.y < 3 && d < 6.2 * (1 + r * 0.05) * (v.big ? 1.25 : 1)) { const f = (1.25 - d / 9) * (v.big ? 11 : 21) * (1 + w * 0.06); v.vx = v.vx * 0.3 + dx / d * f; v.vz = v.vz * 0.3 + dz / d * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } } };
+    // a friend shouting
+    const shout = (f, r, w) => { Sfx.screech(); yelp(f); for (let i = 0; i < 20; i++) G.burst(f.x + Math.sin(i / 20 * TAU) * 3.5, f.y + 0.7, f.z + Math.cos(i / 20 * TAU) * 3.5, 1, ['#ffd24a', '#fff'], 4, 0.25, 2); blast(f, r, w); };
     return {
-      state: { P, vans, get out() { return out; }, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; }, shove(v, dx, dz, f) { v.vx = v.vx * 0.3 + dx * f; v.vz = v.vz * 0.3 + dz * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } },
+      state: { P, vans, get out() { return out; }, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; }, shout } ,
       update(dt, t) {
         cool -= dt; safe -= dt; ringT = Math.min(1, ringT + dt * 2.6);
         if (G.in.bHit && cool <= 0) {
-          cool = 0.85 * (1 - U.s * 0.07); ringT = 0; Sfx.screech(); G.shake(0.3); G.pop(['NO!', 'I SAID NO!', 'JUST LOOKING!', 'NOT TODAY!'][Math.floor(rand(0, 4))], P.x, P.y + 2.6, P.z, 42, '#ffd24a');
-          for (const v of vans) { const dx = v.x - P.x, dz = v.z - P.z, d = Math.hypot(dx, dz) || 1; if (v.st !== 'fall' && v.y < 3 && d < 6.2 * (1 + U.r * 0.05) * (v.big ? 1.25 : 1)) { const f = (1.25 - d / 9) * (v.big ? 11 : 21) * (1 + U.w * 0.06); v.vx = v.vx * 0.3 + dx / d * f; v.vz = v.vz * 0.3 + dz / d * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } }
+          cool = 0.85 * (1 - U.s * 0.07); ringT = 0; Sfx.screech(); G.shake(0.3); yelp(P);
+          blast(P, U.r, U.w);
         }
         G.dim('b', cool > 0); shock.position.set(P.x, P.y + 0.7, P.z); shock.scale.setScalar(0.5 + ringT * 6); shock.material.opacity = 1 - ringT;
         for (const s of rings) if (s.t >= 0) { s.t += dt; if (s.t < 1.6) s.o.position.y = Math.sin(s.t * 50) * 0.05; else { s.vy -= 16 * dt; s.o.position.y += s.vy * dt; s.o.rotation.x += dt * 0.15; } if (s.t > 1.6 && size > s.b - 3) size = floor.r = s.b - 3; }
@@ -55,13 +59,13 @@ export default {
         let live = 0;
         for (const v of vans) {
           if (v.gone) continue; live++; v.t += dt;
-          const dx = P.x - v.x, dz = P.z - v.z, d = Math.hypot(dx, dz) || 1, r = Math.hypot(v.x, v.z), hw = 1.5 * v.k;
+          const dx = P.x - v.x, dz = P.z - v.z, d = Math.hypot(dx, dz) || 1, r = Math.hypot(v.x, v.z), q = G.pals.reduce((b, p) => (!p.away && Math.hypot(p.x - v.x, p.z - v.z) < Math.hypot(b.x - v.x, b.z - v.z) ? p : b), P);
           if (v.st === 'drop') { v.vy -= 24 * dt; v.y += v.vy * dt; if (v.y <= 0) { v.y = 0; v.vy = 0; v.st = 'aim'; v.t = rand(-0.9, 0); G.shake(0.25 * v.k); Sfx.stomp(); G.burst(v.x, 0.1, v.z, 12, ['#9a9eac', '#fff'], 5, 0.2); } }
           else if (v.st === 'fall') { v.vy -= 22 * dt; v.y += v.vy * dt; v.x += v.vx * dt; v.z += v.vz * dt; v.m.rotation.x += dt * 2; v.m.rotation.z += v.spin * dt * 0.5; if (v.y < -40) { v.gone = true; G.scene.remove(v.m); } }
           else {
-            if (v.st === 'aim') { v.yaw += wrap(Math.atan2(dx, dz) - v.yaw) * Math.min(1, dt * 5); v.vx *= 1 - dt * 5; v.vz *= 1 - dt * 5; if (v.t > (v.big ? 1.1 : 1.5)) { v.st = 'rev'; v.t = 0; Sfx.creak(); G.pop('BEEP BEEP', v.x, 2.6 * v.k, v.z, 24, '#ff8a7a'); } }
+            if (v.st === 'aim') { v.yaw += wrap(Math.atan2(q.x - v.x, q.z - v.z) - v.yaw) * Math.min(1, dt * 5); v.vx *= 1 - dt * 5; v.vz *= 1 - dt * 5; if (v.t > (v.big ? 1.1 : 1.5)) { v.st = 'rev'; v.t = 0; Sfx.creak(); G.pop('BEEP BEEP', v.x, 2.6 * v.k, v.z, 24, '#ff8a7a'); } }
             else if (v.st === 'rev') { v.vx = -Math.sin(v.yaw) * 1.6; v.vz = -Math.cos(v.yaw) * 1.6; if (r > size - 1.5) v.vx = v.vz = 0; if (v.t > 0.7) { v.st = 'charge'; v.t = 0; } }
-            else if (v.st === 'charge') { const s = (13 + wave * 1.1) * Math.min(1, v.t * 4); v.yaw += clamp(wrap(Math.atan2(dx, dz) - v.yaw), -1, 1) * dt * 0.5; v.vx = Math.sin(v.yaw) * s; v.vz = Math.cos(v.yaw) * s; const ahead = Math.hypot(v.x + v.vx * 0.28, v.z + v.vz * 0.28); if (v.t > 0.5 && (v.t > 1.7 || (ahead > size && Math.random() < dt * (3 + wave)))) { v.st = 'aim'; v.t = 0; } if (Math.random() < 0.4) G.burst(v.x - v.vx * 0.12, 0.3, v.z - v.vz * 0.12, 1, ['#9a9eac'], 1, 0.35, -1); }
+            else if (v.st === 'charge') { const s = (13 + wave * 1.1) * Math.min(1, v.t * 4); v.yaw += clamp(wrap(Math.atan2(q.x - v.x, q.z - v.z) - v.yaw), -1, 1) * dt * 0.5; v.vx = Math.sin(v.yaw) * s; v.vz = Math.cos(v.yaw) * s; const ahead = Math.hypot(v.x + v.vx * 0.28, v.z + v.vz * 0.28); if (v.t > 0.5 && (v.t > 1.7 || (ahead > size && Math.random() < dt * (3 + wave)))) { v.st = 'aim'; v.t = 0; } if (Math.random() < 0.4) G.burst(v.x - v.vx * 0.12, 0.3, v.z - v.vz * 0.12, 1, ['#9a9eac'], 1, 0.35, -1); }
             else { v.yaw += v.spin * dt; v.vx *= Math.exp(-dt * 1.5); v.vz *= Math.exp(-dt * 1.5); if (v.t > 1) { v.st = 'aim'; v.t = 0.4; } }
             v.vy -= 20 * dt; v.y = Math.max(0, v.y + v.vy * dt); v.x += v.vx * dt; v.z += v.vz * dt;
             if (Math.hypot(v.x, v.z) > size + 0.5) { v.st = 'fall'; v.vy = 1; v.spin = rand(-5, 5); out++; Sfx.die(); G.pop(v.big ? 'REPOSSESSED!' : ['No sale!', 'Bye-bye!', 'Denied!'][out % 3], v.x, 2.5, v.z, v.big ? 48 : 34, '#4ae86a'); }

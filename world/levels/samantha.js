@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld, matFacet } from '../art.js';
 import { G, Walker, rand, clamp, seeded, damp, wrap, TAU } from '../engine.js';
+import { walk } from '../side.js';
 
 export default {
   id: 'samantha', title: 'The Great Coop Escape', kind: 'Giant chicken herding', music: 'suburb-day',
@@ -29,36 +30,47 @@ export default {
     for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, r = 52 + R() * 26, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x + 20, z + 44) < 13) continue; const k = 1 + R(); f.add(new THREE.CylinderGeometry(0.2 * k, 0.35 * k, 2.4 * k, 6), '#7a5233', x, 1.2 * k, z).add(new THREE.IcosahedronGeometry(1.7 * k, 1), i % 2 ? '#5da53c' : '#6fb548', x, 3.2 * k, z); }
     G.add(g); G.add(f, matFacet);
 
-    const S = new Walker('samantha', { z: 22, yaw: Math.PI, camYaw: Math.PI, floor: 0, speed: 9.5, jump: 11, grav: 22, glide: 3, dist: 10.5, pitch: 0.42, r: 0.9, h: 2.4, solids });
+    const S = new Walker(this.id, { z: 22, yaw: Math.PI, camYaw: Math.PI, floor: 0, speed: 9.5, jump: 11, grav: 22, glide: 3, dist: 10.5, pitch: 0.42, r: 0.9, h: 2.4, solids });
     // Big Bertha
-    const B = new THREE.Group(); G.scene.add(B);
+    const mkBird = () => { const B = new THREE.Group(); G.scene.add(B);
     const part = (m, x, y, z, parent = B) => { const o = new THREE.Group(); o.position.set(x, y, z); o.add(m.mesh(matWorld)); parent.add(o); return o; };
     const body = part(new Mold().ball(0, 0, 0, 1, '#fffaf0', { s: [0.85, 0.85, 1.15] }).ball(0, 0.35, -1, 0.5, '#fffaf0', { s: [0.7, 1.1, 0.7] }).cone(-0.2, 0.9, -1.15, 0.2, 0.8, '#f0e4d0', { rx: -0.5, rz: 0.3 }).cone(0.2, 0.9, -1.15, 0.2, 0.8, '#f0e4d0', { rx: -0.5, rz: -0.3 }).cone(0, 1, -1.2, 0.2, 0.9, '#fffaf0', { rx: -0.5 }).box(0, 0.83, 0, 0.9, 0.12, 0.7, '#8a4a2c').box(0, 0.5, 0, 1.72, 0.5, 0.2, '#8a4a2c'), 0, 1.35, 0);
     const neck = part(new Mold().pill(0, 0.35, 0.1, 0.38, 0.7, '#fffaf0', { rx: 0.2 }).ball(0, 0.95, 0.2, 0.44, '#fffaf0').cone(0, 0.92, 0.72, 0.17, 0.5, '#ffa42a', { rx: Math.PI / 2 }).ball(-0.17, 1.05, 0.57, 0.08, '#14101a').ball(0.17, 1.05, 0.57, 0.08, '#14101a').ball(0, 1.42, 0.3, 0.17, '#e8322a').ball(0, 1.45, 0.08, 0.2, '#e8322a').ball(0, 1.38, -0.14, 0.16, '#e8322a').ball(0, 0.64, 0.6, 0.13, '#e8322a', { s: [0.8, 1.4, 0.8] }), 0, 0.45, 0.75, body);
     const wings = [-1, 1].map(s => part(new Mold().ball(s * 0.2, -0.15, -0.1, 0.6, '#f0e4d0', { s: [0.35, 0.75, 1.15] }).cone(s * 0.22, -0.2, -0.8, 0.2, 0.6, '#f0e4d0', { rx: -1.7 }), s * 0.75, 0.25, 0, body));
-    const legs = [-1, 1].map(s => part(new Mold().rod(0, -0.35, 0, 0.1, 0.09, 0.8, '#ffa42a').box(0, -0.72, 0.2, 0.12, 0.08, 0.6, '#ffa42a').box(-0.15, -0.72, 0.15, 0.1, 0.08, 0.45, '#ffa42a', { ry: -0.5 }).box(0.15, -0.72, 0.15, 0.1, 0.08, 0.45, '#ffa42a', { ry: 0.5 }), s * 0.4, 0.76, 0));
+    const legs = [-1, 1].map(s => part(new Mold().rod(0, -0.35, 0, 0.1, 0.09, 0.8, '#ffa42a').box(0, -0.72, 0.2, 0.12, 0.08, 0.6, '#ffa42a').box(-0.15, -0.72, 0.15, 0.1, 0.08, 0.45, '#ffa42a', { ry: -0.5 }).box(0.15, -0.72, 0.15, 0.1, 0.08, 0.45, '#ffa42a', { ry: 0.5 }), s * 0.4, 0.76, 0)); return { B, body, neck, wings, legs }; }, bird = mkBird(), { B } = bird;
 
     const N = 40, hen = new Mold().ball(0, 0.34, 0, 0.27, '#fff', { s: [0.85, 0.85, 1.15] }).ball(0, 0.62, 0.24, 0.15, '#fff').cone(0, 0.5, -0.33, 0.13, 0.36, '#e8dcc8', { rx: -0.9 }).cone(0, 0.61, 0.43, 0.055, 0.15, '#ffa42a', { rx: Math.PI / 2 }).ball(0, 0.78, 0.24, 0.07, '#e8322a', { s: [0.6, 1, 1.3] }).box(-0.07, 0.66, 0.36, 0.035, 0.035, 0.03, '#14101a').box(0.07, 0.66, 0.36, 0.035, 0.035, 0.03, '#14101a').rod(-0.08, 0.08, 0, 0.02, 0.02, 0.2, '#ffa42a').rod(0.08, 0.08, 0, 0.02, 0.02, 0.2, '#ffa42a').ball(-0.24, 0.36, 0, 0.16, '#f0e6d4', { s: [0.3, 0.7, 1.2] }).ball(0.24, 0.36, 0, 0.16, '#f0e6d4', { s: [0.3, 0.7, 1.2] });
     const flock = G.inst(hen, N, { tint: true }), C = [];
     for (let i = 0; i < N; i++) { const k = i % 5, cx = [-18, 20, -8, 14, -22][k], cz = [8, 2, 26, 24, -12][k]; C.push({ x: cx + rand(-4, 4), z: cz + rand(-4, 4), vx: 0, vz: 0, y: 0, vy: 0, yaw: rand(0, 6), in: false, ph: rand(0, 6), panic: 0, gold: i === 0 }); flock.tint(i, i === 0 ? '#ffc21a' : ['#ffffff', '#ffffff', '#e0a868', '#b87848'][i % 4]); }
     let time = 120 + U.a * 4, home = 0, cool = 0;
+    const cluck = (x, z, w, r) => { G.pop('BA-GAWK!', x, 4.3, z, 44, '#ffd24a'); for (const c of C) { const d = Math.hypot(c.x - x, c.z - z) || 1; if (!c.in && d < 13 + r) { const k = 15 * (1 + w * 0.06) * (1 - d / (15 + r)); c.vx += (c.x - x) / d * k; c.vz += (c.z - z) / d * k; c.vy = 4; c.panic = 1.2; } } };
+    const trot = ({ B, body, neck, wings, legs }, p, dt, t, x, y, z, yaw, v, air, loud) => {
+      const run = Math.min(1, v / 8), ph = t * (4 + v * 1.1); B.position.set(x, y, z); B.rotation.y = yaw; body.position.y = 1.35 + Math.abs(Math.sin(ph)) * 0.16 * run; body.rotation.x = damp(body.rotation.x, air ? -0.25 : 0.08 * run, 8, dt);
+      legs.forEach((l, i) => { l.rotation.x = air ? 0.7 : Math.sin(ph + i * Math.PI) * 0.9 * run; }); wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (air ? 0.9 + Math.sin(t * 26) * 0.7 : loud ? 1.2 : 0.05); }); neck.rotation.x = Math.sin(ph * 2) * 0.13 * run + (loud ? 0.5 : 0);
+      p.root.position.set(x, y + body.position.y + 0.06, z); p.root.rotation.y = yaw; p.pose(dt, t, { speed: 0, spikeT: -1, set: { lr: -1.3, ll: -1.3, sr: 1.1, sl: 1.1, hipY: 0.84, ar: loud ? -2.9 : -1, al: loud ? -2.9 : -1, tx: 0.1 } });
+    };
     return {
+      side: {
+        ...walk(S, { extra: () => cool > 1.1 }), timed: true, flat: [5, 6, 7], clock: v => (v === undefined ? time : (time = v)), tag: 4.6, tagSize: 1.3,
+        craft(m) { m.bird = mkBird(); m.coop = m.bird.B; return m.q.root; }, show(m, a, dt, t) { trot(m.bird, m.q, dt, t, a[0], a[1], a[2], a[3], a[4], !!a[5], !!a[7]); },
+        on([k, x, z, w, r]) { if (k === 'q') { cluck(x, z, clamp(w, 0, 9), clamp(r, 0, 9)); Sfx.screech(); } },
+        // the flock follows the host's
+        sync: () => C.flatMap(c => [c.x, c.z, c.in ? 1 : 0]), put(a) { C.forEach((c, i) => { const x = a[i * 3], z = a[i * 3 + 1], far = Math.hypot(x - c.x, z - c.z) > 4, k = far ? 1 : 0.3; c.x += (x - c.x) * k; c.z += (z - c.z) * k; c.in = !!a[i * 3 + 2]; }); },
+        rise(a) { S.place(clamp(a[0] + 3, -30, 30), 0, clamp(a[2] + 3, -30, 30), a[3]); },
+      },
       state: { S, C, PEN, get home() { return home; }, get time() { return time; } },
       update(dt, t) {
         time -= dt; cool -= dt;
-        if (G.in.bHit && cool <= 0) { cool = 1.6 * (1 - U.s * 0.09); Sfx.screech(); G.shake(0.2); G.pop('BA-GAWK!', S.x, 4.3, S.z, 44, '#ffd24a'); for (const c of C) { const d = Math.hypot(c.x - S.x, c.z - S.z); if (!c.in && d < 13 + U.r) { const k = 15 * (1 + U.w * 0.06) * (1 - d / (15 + U.r)); c.vx += (c.x - S.x) / d * k; c.vz += (c.z - S.z) / d * k; c.vy = 4; c.panic = 1.2; } } }
+        if (G.in.bHit && cool <= 0) { cool = 1.6 * (1 - U.s * 0.09); Sfx.screech(); G.shake(0.2); cluck(S.x, S.z, U.w, U.r); G.share('q', S.x, S.z, U.w, U.r); }
         G.dim('b', cool > 0);
         S.update(dt); S.x = clamp(S.x, -E + 1, E - 1); S.z = clamp(S.z, -E + 1, E - 1);
-        const v = Math.hypot(S.vx, S.vz), run = Math.min(1, v / 8), ph = t * (4 + v * 1.1), air = !S.on;
-        B.position.set(S.x, S.y, S.z); B.rotation.y = S.yaw; body.position.y = 1.35 + Math.abs(Math.sin(ph)) * 0.16 * run; body.rotation.x = damp(body.rotation.x, air ? -0.25 : 0.08 * run, 8, dt);
-        legs.forEach((l, i) => { l.rotation.x = air ? 0.7 : Math.sin(ph + i * Math.PI) * 0.9 * run; }); wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (air ? 0.9 + Math.sin(t * 26) * 0.7 : cool > 1.1 ? 1.2 : 0.05); }); neck.rotation.x = Math.sin(ph * 2) * 0.13 * run + (cool > 1.1 ? 0.5 : 0);
-        S.p.root.position.y = S.y + body.position.y + 0.06; S.p.pose(dt, t, { speed: 0, spikeT: -1, set: { lr: -1.3, ll: -1.3, sr: 1.1, sl: 1.1, hipY: 0.84, ar: cool > 1.1 ? -2.9 : -1, al: cool > 1.1 ? -2.9 : -1, tx: 0.1 } });
+        trot(bird, S.p, dt, t, S.x, S.y, S.z, S.yaw, Math.hypot(S.vx, S.vz), !S.on, cool > 1.1); const herd = [S, ...(G.side ? G.side.up.map(m => ({ x: m.at[0], z: m.at[2] })) : [])];
         home = 0;
         for (let i = 0; i < N; i++) {
           const c = C[i]; let ax = 0, az = 0, n = 0, mx = 0, mz = 0;
           for (let j = 0; j < N; j++) if (j !== i) { const o = C[j], dx = o.x - c.x, dz = o.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 20 || o.in !== c.in) continue; const d = Math.sqrt(d2) || 0.01; if (d < 0.8) { ax -= dx / d * (0.8 - d) * 26; az -= dz / d * (0.8 - d) * 26; } n++; mx += dx; mz += dz; ax += (o.vx - c.vx) * 0.12; az += (o.vz - c.vz) * 0.12; }
           if (n && !c.in) { ax += mx / n * 1.1; az += mz / n * 1.1; }
-          const px = c.x - S.x, pz = c.z - S.z, pd = Math.hypot(px, pz) || 1, scare = c.gold ? 9 : 7.5;
+          const s0 = herd.length > 1 ? herd.reduce((a, b) => (Math.hypot(c.x - a.x, c.z - a.z) < Math.hypot(c.x - b.x, c.z - b.z) ? a : b)) : S, px = c.x - s0.x, pz = c.z - s0.z, pd = Math.hypot(px, pz) || 1, scare = c.gold ? 9 : 7.5;
           if (!c.in && pd < scare) { const k = (1 - pd / scare) * 46; ax += px / pd * k; az += pz / pd * k; c.panic = Math.max(c.panic, 0.9); }
           // once near the gate they funnel in on their own
           const gx = PEN.x - c.x, gz = PEN.z - c.z, gd = Math.hypot(gx, gz);

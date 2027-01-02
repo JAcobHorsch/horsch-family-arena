@@ -6,7 +6,7 @@
 <meta name="claude:search" content="A drivable cartoon town and more than twenty small 3D games that run in the browser on a phone or computer, one for each member of a family. Players pick a character from a 3D line-up and play levels such as a giant smashing a candy city, a photo safari, a tower stacker, a flying mech shooter, driving a plumbing truck and fighting sewer monsters, tiny planets, pinball and jumping between moving trucks, earning up to three stars each.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a12">
-<link rel="stylesheet" href="world.css?v=5">
+<link rel="stylesheet" href="world.css?v=6">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -28,7 +28,7 @@
 <div id="banner"></div>
 
 <div id="hub" class="off">
-  <header><a href="../index.html">Arena</a><h1>Horsch Family World</h1><b id="total"></b></header>
+  <header><a href="../index.html">Arena</a><h1>Horsch Family World</h1><small id="build"></small><b id="total"></b></header>
   <nav><button id="goTown">Town</button><button id="goParty">Party</button><button id="goCoop">Co-op</button><button id="goReunion">Reunion</button><button id="goColiseum">Coliseum</button><button id="goShop">Upgrades</button></nav>
   <div id="pickCard">
     <h2 id="pickName"></h2>
@@ -68,6 +68,13 @@
   <div class="row end"><button id="shopDone" class="go">Done</button></div>
 </div>
 
+<div id="gear" class="sheet off">
+  <div class="row"><canvas id="gearFace" width="180" height="180"></canvas><div class="grow"><h2 id="gearTitle"></h2><p id="gearBank"></p></div></div>
+  <div id="gearRows" class="rows"></div>
+  <p id="gearNote"></p>
+  <div class="row end"><button id="gearQuit">Finish</button><button id="gearGo" class="go">Retry</button></div>
+</div>
+
 <div id="party" class="sheet off">
   <div class="row"><canvas id="partyFace" width="180" height="180"></canvas><div><p id="partyKick"></p><h2 id="partyTitle"></h2></div></div>
   <p id="partyLine"></p>
@@ -75,7 +82,7 @@
   <div class="row end"><button id="partyQuit">End party</button><button id="partyGo" class="go">Start</button></div>
 </div>
 <div id="station" class="sheet off">
-  <div id="stWall"><canvas id="stQr" class="off"></canvas><div class="grow"><h2 id="stTitle"></h2><p id="stNote"></p><p id="stCodeBox" class="off">Code <b id="stCode"></b></p></div></div>
+  <div id="stWall"><canvas id="stQr" class="off"></canvas><div class="grow"><h2 id="stTitle"></h2><small id="stBuild"></small><p id="stNote"></p><p id="stCodeBox" class="off">Code <b id="stCode"></b></p></div></div>
   <div id="stSeats"></div>
   <div id="stFaces" class="off"></div>
   <form id="stJoin"><input id="stInput" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Have a code?" aria-label="Station code"><button>Join</button></form>

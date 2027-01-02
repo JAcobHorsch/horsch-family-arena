@@ -1,7 +1,7 @@
 // Jerod prints a tower, one layer at a time, from the top of it.
 import * as THREE from 'three';
 import { Mold, matWorld } from '../art.js';
-import { G, damp, rand, TAU } from '../engine.js';
+import { G, clamp, damp, rand, TAU } from '../engine.js';
 
 export default {
   id: 'jerod', title: 'Zero Percent Warp', kind: 'Tower stacker into space', music: 'dusk-comedy',
@@ -26,7 +26,7 @@ export default {
     const hue = i => new THREE.Color().setHSL((0.12 + i * 0.022) % 1, 0.75, 0.6);
     const stack = [{ x: 0, z: 0, w: 4.2, d: 4.2 }];
     const base = layerMesh(4.2, 4.2, hue(0)); base.position.y = H / 2; G.scene.add(base);
-    const J = G.person('jerod'); J.root.position.set(0, H, 0); J.root.scale.setScalar(0.85);
+    const J = G.person(this.id); J.root.position.set(0, H, 0); J.root.scale.setScalar(0.85);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); G.scene.add(ring);
     const falling = [], tint = new THREE.Color();
     let cur = null, streak = 0, hop = 0, ringT = 1, jx = 0, jz = 0, cy = 3, best = 0;
@@ -52,14 +52,14 @@ export default {
         falling.push({ m, vx: a === 'x' ? sg * 1.5 : 0, vz: a === 'z' ? sg * 1.5 : 0, vy: 0, r: sg * 2.5 }); G.shake(0.1);
       }
       const m = layerMesh(cur.w, cur.d, cur.c); m.position.set(cur.x, cur.y, cur.z); G.scene.add(m);
-      stack.push({ x: cur.x, z: cur.z, w: cur.w, d: cur.d }); hop = 1; best = stack.length - 1;
+      stack.push({ x: cur.x, z: cur.z, w: cur.w, d: cur.d }); G.share('l', cur.x, cur.z, cur.w, cur.d, stack.length - 1); hop = 1; best = stack.length - 1;
       if (best === 15) G.banner('Above the clouds'); if (best === 30) G.banner('Hello, space');
       if (best >= 50) { cur = null; G.win(3, '50 layers. The Masterprint. Zero warp.'); return; }
       spawn();
     }
     function end() {
       cur = null; const n = best >= 35 ? 3 : best >= 22 ? 2 : best >= 12 ? 1 : 0, msg = `${best} layers tall.`;
-      if (n) G.win(n, msg + (n === 3 ? ' You can see Kansas City from here.' : ' Chain perfect layers to widen the print.')); else G.lose(msg + ' Reach 12 layers for your first star.');
+      G.out(n, n ? msg + (n === 3 ? ' You can see Kansas City from here.' : ' Chain perfect layers to widen the print.') : msg + ' Reach 12 layers for your first star.');
     }
     const common = (dt, t) => {
       const top = stack[stack.length - 1], n = stack.length;
@@ -73,7 +73,18 @@ export default {
       const up = Math.min(1, cy / 21), k = 1 - up * 0.86; G.skyTint(tint.setRGB(k * (1 - up * 0.3), k * (1 - up * 0.3), k)); G.clouds.visible = up < 0.8;
       gantry.position.y = damp(gantry.position.y, n * H + 4.2, 6, dt);
     };
+    const SPOT = [[-8.5, -5.5], [5.5, -8.5], [-5, -14]];
+    const lay = (m, [x, z, w, d, i]) => { const q = layerMesh(clamp(w, 0.05, 4.4), clamp(d, 0.05, 4.4), hue(i)); q.position.set(clamp(x, -9, 9), (clamp(i, 1, 60) + 0.5) * H, clamp(z, -9, 9)); m.tower.add(q); };
     return {
+      side: {
+        body: J.root, flat: [0], tag: 2.3, tagSize: 1.4, me: () => [stack.length, cur ? cur.x : 0, cur ? cur.z : 0, cur ? cur.w : 0, cur ? cur.d : 0, jx, jz],
+        // a tower of their own, printed next to yours
+        craft(m) { const [x, z] = SPOT[m.i % 3]; m.tower = new THREE.Group(); m.tower.position.set(x, 0, z); m.tower.add(layerMesh(4.2, 4.2, hue(0))); m.tower.children[0].position.y = H / 2; m.tower.userData.local = true; G.scene.add(m.tower); m.next = new THREE.Mesh(new THREE.BoxGeometry(1, H, 1), new THREE.MeshLambertMaterial({ color: '#ffd24a' })); m.next.userData.local = true; G.scene.add(m.next); m.q.root.scale.setScalar(0.85); return m.q.root; },
+        show(m, a, dt, t) { const [x, z] = SPOT[m.i % 3], y = a[0] * H; m.q.root.position.set(x + a[5], y, z + a[6]); m.q.root.rotation.y = 0.6; m.q.pose(dt, t, { speed: 0, spikeT: -1 }); m.next.visible = a[3] > 0.1; m.next.position.set(x + a[1], y + H / 2, z + a[2]); m.next.scale.set(Math.max(0.1, a[3]), 1, Math.max(0.1, a[4])); m.next.material.color.copy(hue(a[0])); },
+        on([k, ...a], m) { if (k === 'l' && m) lay(m, a); },
+        // a fresh wide layer to build on
+        rise() { const q = stack[stack.length - 1]; stack.push({ x: q.x, z: q.z, w: 2.8, d: 2.8 }); const m = layerMesh(2.8, 2.8, hue(stack.length - 1)); m.position.set(q.x, (stack.length - 0.5) * H, q.z); G.scene.add(m); best = stack.length - 1; G.share('l', q.x, q.z, 2.8, 2.8, best); streak = 0; spawn(); },
+      },
       state: { get cur() { return cur; }, stack, get best() { return best; } },
       update(dt, t) {
         if (cur) {

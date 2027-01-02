@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld, matFacet } from '../art.js';
 import { G, clamp, damp, rand, seeded, wrap, TAU } from '../engine.js';
+import { COLORS } from '../cast.js';
 
 export default {
   id: 'levi', title: 'Full Send', kind: 'Camaro stunt demolition', music: 'boss', expr: 'smug',
@@ -40,16 +41,25 @@ export default {
     const X = { x: -8, z: 48, yaw: 0, hp: 3, down: 0, hit: 0, goal: [30, 40] };
 
     // the Camaro, with Levi standing out of the roof
-    const car = new THREE.Group(), red = '#d43b2f'; G.scene.add(car);
+    const mkCar = (L, red) => { const car = new THREE.Group(); G.scene.add(car);
     const cb = new THREE.Group(); car.add(cb); cb.add(new Mold().box(0, 0.62, 0, 1.95, 0.45, 4.4, red).box(0, 0.88, 1.25, 1.8, 0.2, 1.8, red).box(0, 1.12, -0.45, 1.65, 0.5, 1.9, '#2a3040').box(0, 1.38, -0.5, 1.5, 0.08, 1.4, red).box(0, 0.92, -1.75, 1.85, 0.26, 0.9, red).box(0, 1.28, -2.05, 1.9, 0.08, 0.4, '#24242c').box(-0.8, 1.13, -2.05, 0.08, 0.3, 0.3, '#24242c').box(0.8, 1.13, -2.05, 0.08, 0.3, 0.3, '#24242c').box(-0.35, 0.99, 0.95, 0.3, 0.03, 2.3, '#14101a').box(0.35, 0.99, 0.95, 0.3, 0.03, 2.3, '#14101a').box(0, 0.66, 2.2, 1.5, 0.24, 0.1, '#14101a').ball(-0.72, 0.72, 2.2, 0.15, '#fff6c0').ball(0.72, 0.72, 2.2, 0.15, '#fff6c0').box(0, 0.75, -2.22, 1.6, 0.14, 0.06, '#ff5a3c').box(0, 1.15, 1.1, 0.5, 0.25, 0.7, '#8a90a4').mesh(matWorld));
     const wh = [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]].map(([x, z]) => { const o = new THREE.Group(), r = new THREE.Group(); r.add(new Mold().rod(0, 0, 0, 0.44, 0.44, 0.36, '#1c1c22', { rz: Math.PI / 2 }).rod(x * 0.05, 0, 0, 0.25, 0.25, 0.34, '#c9ccd8', { rz: Math.PI / 2 }).box(x * 0.2, 0, 0, 0.05, 0.42, 0.1, '#8a90a4').mesh(matWorld)); o.add(r); o.position.set(x * 0.95, 0.44, z); car.add(o); return { o, r, f: z > 0 }; });
-    const L = G.person('levi'); car.add(L.root); L.root.position.set(0, 0.55, -0.45);
+    car.add(L.root); L.root.position.set(0, 0.55, -0.45); return { car, cb, wh }; }, L = G.person(this.id), { car, cb, wh } = mkCar(L, '#d43b2f');
     const skid = G.inst(new THREE.PlaneGeometry(0.36, 1).rotateX(-Math.PI / 2), 160, { mat: new THREE.MeshBasicMaterial({ color: '#6a4a30', transparent: true, opacity: 0.5, depthWrite: false }), cast: false }); let si = 0;
     const C = { x: 0, y: 0, z: -4, vx: 0, vy: 0, vz: 0, yaw: 0, air: 0, pitch: 0, roll: 0, steer: 0 };
     let time = 90 + U.a * 2, score = 0, nitro = 100, drift = 0, camY = 0, jumpBest = 0, kx = 0, kz = 0; const left = racks.map(() => 10);
-    const add = (n, text, x, y, z, s = 30) => { score += n; G.pop(`${text} +${n}`, x, y, z, s, '#ffd24a', 1.1); };
-    function fall(p, vx, vz) { const a = rand(-0.5, 0.5), k = rand(0.5, 0.95); Object.assign(p, { up: false, y: 0.6, vx: (vx * Math.cos(a) - vz * Math.sin(a)) * k, vz: (vz * Math.cos(a) + vx * Math.sin(a)) * k, vy: rand(4, 10), wx: rand(-9, 9), wz: rand(-9, 9), life: 3.5 }); left[p.k]--; score += 10 + U.w; Sfx.hit(); G.shake(0.12); if (!left[p.k]) { G.banner('STRIKE!'); add(100, 'Strike', p.x, 4, p.z, 40); Sfx.coin(); G.slow(0.35, 0.3); } }
+    const add = (n, text, x, y, z, s = 30, far) => { score += n; if (!far) G.share('s', n); G.pop(`${text} +${n}`, x, y, z, s, '#ffd24a', 1.1); };
+    function fall(p, vx, vz, far) { if (!far) G.share('p', pins.indexOf(p), vx, vz); const a = rand(-0.5, 0.5), k = rand(0.5, 0.95); Object.assign(p, { up: false, y: 0.6, vx: (vx * Math.cos(a) - vz * Math.sin(a)) * k, vz: (vz * Math.cos(a) + vx * Math.sin(a)) * k, vy: rand(4, 10), wx: rand(-9, 9), wz: rand(-9, 9), life: 3.5 }); left[p.k]--; score += 10 + U.w; Sfx.hit(); G.shake(0.12); if (!left[p.k]) { G.banner('STRIKE!'); add(100, 'Strike', p.x, 4, p.z, 40, true); Sfx.coin(); G.slow(0.35, 0.3); } }
+    function bite() { if (X.hp <= 0) return; X.hp--; X.hit = 1.6; Sfx.screech(); G.shake(0.8); add(200, ['EXTINCT!', 'Oonga!', 'Boonga!'][X.hp], X.x, 9, X.z, 42, true); G.burst(X.x, 4, X.z, 30, ['#ffd24a', '#fff', '#5a9a5a'], 9, 0.4); if (!X.hp) { add(300, 'T. REX DOWN', X.x, 11, X.z, 46, true); G.banner('EXTINCT'); } }
     return {
+      side: {
+        body: car, timed: true, angle: [3, 4, 5], flat: [8], tag: 4, tagSize: 1.5, me: () => [C.x, C.y, C.z, C.yaw, C.pitch, C.roll, C.steer, C.vx * Math.sin(C.yaw) + C.vz * Math.cos(C.yaw), G.in.a && nitro > 0], clock: v => (v === undefined ? time : (time = v)),
+        craft(m) { const k = mkCar(m.q, m.who === 'levi' ? '#8a2ae8' : COLORS[m.who]); m.wh = k.wh; m.cb = null; m.tilt = r => { k.cb.rotation.z = r; }; return k.car; },
+        show(m, a, dt, t) { m.body.position.set(a[0], a[1], a[2]); m.body.rotation.set(a[4], a[3], 0, 'YXZ'); m.tilt(a[5]); for (const w of m.wh) { w.r.rotation.x += a[7] * dt * 2; if (w.f) w.o.rotation.y = -a[6] * 0.45; } m.q.pose(dt, t, { speed: 0, spikeT: -1, set: a[8] ? { ar: -2.9, al: -2.9, arz: -0.3, alz: 0.3 } : { ar: -1.2, al: -1.2, tx: 0.1 } }); if (a[8]) G.burst(a[0] - Math.sin(a[3]) * 2.3, a[1] + 0.5, a[2] - Math.cos(a[3]) * 2.3, 2, ['#4adbe8', '#ffffff', '#ff7a2c'], 2, 0.35, -2); },
+        on([k, i, x, z]) { if (k === 'p' && pins[i] && pins[i].up) fall(pins[i], clamp(x, -60, 60), clamp(z, -60, 60), true); else if (k === 's') score += clamp(i, 0, 1000); else if (k === 'x') bite(); },
+        sync: () => [score, X.x, X.z, X.yaw, X.hp], put(a) { score = Math.max(score, a[0]); X.x += (a[1] - X.x) * 0.4; X.z += (a[2] - X.z) * 0.4; X.yaw += wrap(a[3] - X.yaw) * 0.4; X.hp = Math.min(X.hp, a[4]); },
+        rise(a) { C.x = a[0] * 0.9; C.z = a[2] * 0.9; C.y = a[1] + 1; C.vx = C.vz = 0; },
+      },
       state: { C, road: { ground, keep(b) { const r = Math.hypot(b.x, b.z); if (r > EDGE) { b.x *= EDGE / r; b.z *= EDGE / r; b.bump(-b.x / EDGE, -b.z / EDGE); } } }, fall, add, pins, X, hoops, racks, left, ramps, get score() { return score; }, get time() { return time; } },
       update(dt, t) {
         const I = G.in; time -= dt;
@@ -89,10 +99,11 @@ export default {
         for (const h of hoops) { h.cool -= dt; h.m.material.color.set(h.cool > 0 ? '#8a8a94' : Math.sin(t * 20) > 0 ? '#ff7a2c' : '#ffb04a'); if (h.cool <= 0) { if (Math.random() < 0.4) { const a = rand(0, TAU); G.burst(h.m.position.x + Math.cos(a) * 4.3 * Math.cos(h.m.rotation.y), h.m.position.y + Math.sin(a) * 4.3, h.m.position.z - Math.cos(a) * 4.3 * Math.sin(h.m.rotation.y), 1, ['#ff7a2c', '#ffd24a'], 1, 0.4, -4); } if (Math.hypot(C.x - h.m.position.x, C.y + 0.8 - h.m.position.y, C.z - h.m.position.z) < 4.6) { h.cool = 12; add(150, 'FLAMING HOOP', C.x, C.y + 3, C.z, 38); Sfx.buy(); nitro = 100; } } }
         // rex wanders, roars, and gets flattened at speed
         X.hit -= dt; if (X.hp > 0) { const dx = X.goal[0] - X.x, dz = X.goal[1] - X.z; if (Math.hypot(dx, dz) < 5) X.goal = [rand(-55, 55), rand(-55, 55)]; X.yaw += wrap(Math.atan2(dx, dz) - X.yaw) * dt * 1.5; if (X.hit <= 0) { X.x += Math.sin(X.yaw) * dt * 5.5; X.z += Math.cos(X.yaw) * dt * 5.5; }
-          const d = Math.hypot(C.x - X.x, C.z - X.z); if (d < 3.4 && C.y < 5 && X.hit <= 0) { if (v > 20) { X.hp--; X.hit = 1.6; Sfx.screech(); G.shake(0.8); G.slow(0.3, 0.2); add(200, ['EXTINCT!', 'Oonga!', 'Boonga!'][X.hp], X.x, 9, X.z, 42); G.burst(X.x, 4, X.z, 30, ['#ffd24a', '#fff', '#5a9a5a'], 9, 0.4); if (!X.hp) { add(300, 'T. REX DOWN', X.x, 11, X.z, 46); G.banner('EXTINCT'); } } else { const n = (C.x - X.x) / d, m = (C.z - X.z) / d; C.vx = n * 15; C.vz = m * 15; X.hit = 0.6; Sfx.heavy(); G.pop('Faster!', X.x, 9, X.z, 32); } } }
+          const d = Math.hypot(C.x - X.x, C.z - X.z); if (d < 3.4 && C.y < 5 && X.hit <= 0) { if (v > 20) { bite(); G.share('x'); G.slow(0.3, 0.2); } else { const n = (C.x - X.x) / d, m = (C.z - X.z) / d; C.vx = n * 15; C.vz = m * 15; X.hit = 0.6; Sfx.heavy(); G.pop('Faster!', X.x, 9, X.z, 32); } } }
         else X.down = Math.min(1, X.down + dt * 1.3);
         const w = Math.sin(t * 4.4); rex.position.set(X.x, X.down ? 0.3 : Math.abs(w) * 0.25, X.z); rex.rotation.set(0, X.yaw, X.down * 1.5 + (X.hit > 0.8 ? Math.sin(t * 40) * 0.08 : 0), 'YXZ'); rl.forEach((l, i) => { l.rotation.x = X.hit > 0 || X.down ? 0 : (i ? -w : w) * 0.55; }); jaw.rotation.x = 0.25 + Math.max(0, Math.sin(t * 1.4)) * 0.5; rh.rotation.y = Math.sin(t * 0.9) * 0.3;
         // chase camera looks where the car is going, not just where it points
+        if (G.side) for (const m of G.side.up) { const dx = C.x - m.at[0], dz = C.z - m.at[2], d = Math.hypot(dx, dz) || 1; if (d < 3 && Math.abs(C.y - m.at[1]) < 2) { C.x += dx / d * (3 - d); C.z += dz / d * (3 - d); const n = (C.vx * dx + C.vz * dz) / d; if (n < 0) { C.vx -= dx / d * n * 1.5; C.vz -= dz / d * n * 1.5; if (n < -6) { G.shake(0.4); Sfx.heavy(); G.pop('CRUNCH!', C.x, C.y + 3, C.z, 30); } } } }
         kx = damp(kx, v > 3 ? C.vx / v : fx, 4, dt); kz = damp(kz, v > 3 ? C.vz / v : fz, 4, dt); if (t < 0.1) { kx = fx; kz = fz; } const l = Math.hypot(kx, kz) || 1, d = (innerWidth < innerHeight ? 13 : 10) + v * 0.07; camY = damp(camY, C.y, 6, dt);
         G.camera.position.set(C.x - kx / l * d, camY + 4.4, C.z - kz / l * d); G.camera.lookAt(C.x + kx * 3, camY + 1.6, C.z + kz * 3); G.focus.set(C.x, 0, C.z); G.zoom = damp(G.zoom, boost ? 1.16 : 1, 5, dt); G.resize();
         G.stat(`${score}\n${Math.max(0, Math.ceil(time))}s`); G.bar(nitro / 100, 'Nitro', '#4adbe8'); G.dim('a', nitro < 2);

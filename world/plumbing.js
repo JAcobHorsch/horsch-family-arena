@@ -146,7 +146,7 @@ export class Plumber extends Walker {
           if (e.dead) continue;
           const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1, off = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
           if (d - e.r > (heavy ? 2.3 : 1.8) || (off > (heavy ? 1.7 : 1.25) && d > e.r + 0.7) || this.y > (e.y || 0) + (e.tall || 1.6) + 0.6 || this.y + 1.8 < (e.y || 0)) continue;
-          e.hurt(S.dmg * (1 + this.U.w * 0.12), dx / d, dz / d, heavy, S.kb); n++;
+          e.hurt(S.dmg * (1 + this.U.w * 0.12) * (this.might || 1), dx / d, dz / d, heavy, S.kb); n++;
         }
         if (n) { heavy ? Sfx.heavy() : Sfx.hit(); G.shake(heavy ? 0.3 : 0.12); G.slow(heavy ? 0.07 : 0.035, 0.1); this.en = Math.min(100, this.en + 6); }
       }
@@ -163,7 +163,7 @@ export class Plumber extends Walker {
   draw(dt, o) { if (this.keep) this.keep(this, this.r); super.draw(dt, o); if (this.camFix) this.camFix(dt); }
   // from: a friend on another phone can throw one too
   throwBall(from = this) {
-    const m = makeVolleyball(), s = Math.sin(from.yaw), c = Math.cos(from.yaw), b = { m, x: from.x + s * 0.5, y: from.y + 2, z: from.z + c * 0.5, vx: s * 19, vy: 1, vz: c * 19, life: 2.4, left: 5, hit: new Set() };
+    const m = makeVolleyball(), s = Math.sin(from.yaw), c = Math.cos(from.yaw), b = { m, x: from.x + s * 0.5, y: from.y + 2, z: from.z + c * 0.5, vx: s * 19, vy: 1, vz: c * 19, k: from === this ? (1 + this.U.r * 0.15) * (this.might || 1) : from.k || 1, life: 2.4, left: 5, hit: new Set() };
     G.scene.add(m); this.aimBall(b, from.aim && !from.aim.dead ? from.aim : null, 19); this.balls.push(b); Sfx.special();
   }
   aimBall(b, t, v) { if (!t) return false; const T = Math.max(0.14, Math.hypot(t.x - b.x, t.z - b.z) / v); b.vx = (t.x - b.x) / T; b.vz = (t.z - b.z) / T; b.vy = ((t.y || 0) + (t.tall || 1.4) * 0.5 - b.y) / T + 6 * T; return true; }
@@ -173,7 +173,7 @@ export class Plumber extends Walker {
       if (b.y < 0.2 && b.vy < 0) { b.y = 0.2; b.vy *= -0.65; }
       for (const e of this.foes) {
         if (e.dead || b.hit.has(e) || Math.hypot(b.x - e.x, b.z - e.z) > e.r + 0.5 || b.y > (e.y || 0) + (e.tall || 1.4) + 0.5) continue;
-        b.hit.add(e); b.left--; const s = Math.hypot(b.vx, b.vz) || 1; e.hurt(34 * (1 + this.U.r * 0.15), b.vx / s, b.vz / s, false, 8); Sfx.hit();
+        b.hit.add(e); b.left--; const s = Math.hypot(b.vx, b.vz) || 1; e.hurt(34 * b.k, b.vx / s, b.vz / s, false, 8); Sfx.hit();
         const n = this.foes.filter(q => !q.dead && !b.hit.has(q) && Math.hypot(q.x - b.x, q.z - b.z) < 10).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
         if (this.aimBall(b, n, 16)) b.life = Math.max(b.life, 1); else { b.vx *= -0.4; b.vz *= -0.4; b.vy = 6; b.life = Math.min(b.life, 0.8); }
         break;

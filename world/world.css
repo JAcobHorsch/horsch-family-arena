@@ -20,7 +20,7 @@ button:focus-visible, a:focus-visible { outline:3px solid #fff; outline-offset:3
 
 #hud { position:fixed; inset:0; pointer-events:none; } #hud button { pointer-events:auto; }
 #top { position:absolute; top:var(--t); left:var(--l); display:flex; align-items:center; gap:10px; text-shadow:var(--glow); }
-#quit, #introBack, #resHub, #resAgain, #doorBack, #doorPlay, #partyQuit, #shopPrev, #shopNext { min-height:44px; padding:0 16px; color:#fff; background:rgba(20,16,26,.78); border:2.5px solid rgba(255,255,255,.5); border-radius:12px; }
+#quit, #introBack, #resHub, #resAgain, #doorBack, #doorPlay, #partyQuit, #gearQuit, #shopPrev, #shopNext { min-height:44px; padding:0 16px; color:#fff; background:rgba(20,16,26,.78); border:2.5px solid rgba(255,255,255,.5); border-radius:12px; }
 #stat { position:absolute; top:calc(var(--t) + 4px); right:var(--r); max-width:46vw; text-align:right; font-size:20px; white-space:pre-line; text-shadow:var(--glow); font-variant-numeric:tabular-nums; }
 #meter { position:absolute; top:calc(var(--t) + 54px); left:var(--l); width:min(46vw, 260px); text-shadow:var(--glow); font-size:14px; }
 #meter div { height:15px; margin-top:3px; background:#2a2036; border:2.5px solid var(--ink); border-radius:9px; overflow:hidden; }
@@ -76,8 +76,8 @@ button:disabled { opacity:.5; cursor:default; }
 #team button { position:relative; width:38px; height:38px; padding:0; border-radius:50%; overflow:hidden; background:#3a2f58; border:3px solid var(--ink); touch-action:none; } #team canvas { width:100%; height:100%; display:block; }
 #team button i { position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(12,8,20,.74); } #team .lit { border-color:var(--gold); } #team .on { outline:3px solid #fff; } #team .ko { filter:grayscale(1); } #team .hint { animation:hint .55s infinite alternate; } @keyframes hint { to { box-shadow:0 0 0 4px #fff, 0 0 16px 6px #ffb02c; transform:scale(1.13); } }
 #hub nav { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; padding:6px 10px 0; } #hub nav button { min-height:44px; padding:0 13px; font-size:15px; background:#1c1426; border:2.5px solid var(--gold); border-radius:12px; } #goTown { color:var(--ink); background:var(--gold) !important; font-weight:900; }
-.grow { flex:1; min-width:0; } .rows { display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-height:60px; touch-action:pan-y; } #partyRows:empty { display:none; } .gold, #shopBank, #partyKick { color:var(--gold); } .dimmed { color:#c9c0d8; } .sheet .gold, .sheet .dimmed, #partyKick { font-size:15px; } #partyLine { font-style:italic; }
-#door, #shop, #party { overflow:hidden; } #shopPrev, #shopNext { width:48px; min-height:48px; padding:0; font-size:30px; line-height:1; }
+.grow { flex:1; min-width:0; } .rows { display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-height:60px; touch-action:pan-y; } #partyRows:empty { display:none; } .gold, #shopBank, #gearBank, #partyKick { color:var(--gold); } .dimmed { color:#c9c0d8; } .sheet .gold, .sheet .dimmed, #partyKick { font-size:15px; } #partyLine { font-style:italic; }
+#door, #shop, #party, #gear { overflow:hidden; } #shopPrev, #shopNext { width:48px; min-height:48px; padding:0; font-size:30px; line-height:1; }
 .pick { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:58px; padding:6px 14px; text-align:left; font-size:19px; background:#33294e; border:2.5px solid rgba(255,255,255,.35); border-radius:13px; flex:none; } .pick small { display:block; font-size:14px; font-weight:600; color:#c9c0d8; }
 .up { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; background:#33294e; border-radius:13px; flex:none; } .up b { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:17px; } .sheet .up p { font-size:15px; } .up small { display:block; color:#c9c0d8; font-weight:600; font-size:14px; }
 .up button { flex:none; min-width:84px; min-height:46px; color:var(--ink); background:var(--gold); border:3px solid var(--ink); border-radius:12px; } .up.form { background:#5a3a1a; outline:2.5px solid var(--gold); outline-offset:-2.5px; }
@@ -103,3 +103,5 @@ button:disabled { opacity:.5; cursor:default; }
 #station .end { flex-wrap:wrap; min-width:0; } #stSeats, #stFaces { min-width:0; }
 @media (max-width:600px) { #station .end button:not(.go) { flex:1 1 auto; padding:0 6px; font-size:14px; } #station .end .go { flex:1 1 100%; } }
 @media (max-width:420px) and (max-height:700px) { #station { gap:5px; } #stQr { width:128px !important; } #stWall p { font-size:14px; } #station .end { gap:5px; } #station .end button { min-height:44px; } }
+#gear .up small { display:block; } #gearNote:empty { display:none; } #build, #stBuild { color:#c9c0d8; font-size:12px; font-weight:700; white-space:nowrap; } #gearGo:disabled { opacity:.6; }
+@media (max-height:480px) { #gearRows { display:grid; grid-template-columns:1fr 1fr; gap:6px; } }

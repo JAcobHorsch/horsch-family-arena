@@ -85,9 +85,11 @@ saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 - **Co-op Fire Run** (`station.js`, `levels/coop.js`, `net.js`): up to four phones. The fire station shows a QR code (`/world/?join=CODE`); two players share a truck and a third or fourth brings a second one. Also playable on one device with two controllers, a shared keyboard, or both halves of a touchscreen.
   - Phones find each other through PeerJS's free public server, then talk directly over WebRTC. Only the chosen character and game moves are sent. Each driver's phone moves its own truck, each hose player's phone aims, and the host phone runs the fires.
 - **Together** (`together.js`, `mirror.js`, `help.js`): from the same station, up to four phones roam Horschville or play any level, the reunion or the Coliseum. The host plays the level's own character; friends play whoever they like.
-  - The level runs only on the host's phone. Everyone builds the same scene from the same random seed, and `mirror.js` streams what changed. `help.js` says what friends can do in each level: fight on foot, drive a truck, or fly along and zap things.
+  - Most levels are played **side by side** (`side.js`): every phone runs the real level with its own player, built from the same random seed. Phones share where they are and what they changed. A level joins in by returning `side`.
+  - The shared fights (Todd's House, House Calls, Sewer Kingdom, Clog King, Reunion, Five-Alarm Street, the minivans, the Coliseum) run on the host's phone and `mirror.js` streams what changed. `help.js` says what friends do in each: fight, drive, spray or shout.
+  - Knocked out next to friends: back up beside them after five seconds, three times.
   - A level must use `Math.random` (never the clock) while building, and keep the order of `scene.add` the same, or the phones won't match. `levels/house-team.js` is Todd's House for groups; playing it alone still uses `house.html`.
-- **Coliseum** (`levels/coliseum.js`): endless waves, a champion every fifth, alone or together. Waves 5, 10 and 15 earn stars, and the best wave is saved.
+- **Coliseum** (`levels/coliseum.js`, `gear.js`): endless waves, a champion every fifth, alone or together. Monsters drop coins that count for everybody. When the whole team is down, everybody buys gear on their own phone and the same wave starts again. Coins and gear are kept per device. Waves 5, 10 and 15 earn stars.
 - **The Family Reunion** (`levels/reunion.js`): unlocks at 20 level stars.
 
 Each level shows its touch or keyboard controls before it starts. Controllers work everywhere except Todd's House.
@@ -112,3 +114,7 @@ Each level shows its touch or keyboard controls before it starts. Controllers wo
 - `js/voices.js`, `voices/` — what everyone says, and the recordings. Both games use them. A line with no
   recording is just silent. To add or change lines, edit `voices.js`, then follow `tools/voices/record.py`
   (free VoxCPM2 model; the voices are invented from the descriptions in `cast.json`, nobody's real voice is copied)
+
+### Build number
+
+Raise it with every release, in `world/version.js` and on the title screen in `index.html`. The fire station refuses to mix phones with different builds.

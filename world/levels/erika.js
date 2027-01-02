@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from '../art.js';
 import { G, Walker, shift, rand, damp, TAU } from '../engine.js';
+import { walk } from '../side.js';
 
 export default {
   id: 'erika', title: 'Hard Mode', kind: 'Obstacle course emergency', music: 'dusk-comedy', expr: 'scared',
@@ -13,7 +14,7 @@ export default {
   build() {
     const U = G.up;
     G.sky({ top: '#7ab8f0', hor: '#ffe4f0', bot: '#9ad8f0', fog: [45, 150], clouds: -30, cloudTint: '#dff4ff', shadow: 22 });
-    const E = new Walker('erika', { speed: 5.3 * (1 + U.r * 0.025), jump: 8.6, dist: 7.2, pitch: 0.42, auto: 0.7 });
+    const E = new Walker(this.id, { speed: 5.3 * (1 + U.r * 0.025), jump: 8.6, dist: 7.2, pitch: 0.42, auto: 0.7 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#7fd0ee' })); water.position.y = -9; G.scene.add(water);
     const sud = new Mold(); for (let i = 0; i < 260; i++) sud.ball(rand(-45, 45), -9, rand(-20, 190), rand(0.6, 2.6), i % 3 ? '#ffffff' : '#e8f6ff', { s: [1, 0.6, 1] }); G.add(sud, matWorld, false);
     const ducks = [0, 1, 2, 3, 4, 5].map(i => { const d = G.add(new Mold().ball(0, 0.6, 0, 1.5, '#ffd24a', { s: [1, 0.7, 1.3] }).ball(0, 2, 0.9, 0.95, '#ffd24a').cone(0, 1.9, 2, 0.4, 0.8, '#ff8a2a', { rx: Math.PI / 2 }).ball(-0.4, 2.3, 1.6, 0.14, '#14101a').ball(0.4, 2.3, 1.6, 0.14, '#14101a')); d.position.set(i % 2 ? 16 : -17, -8.6, 12 + i * 27); return d; });
@@ -50,6 +51,10 @@ export default {
     E.place(0, 0, -2, 0);
     let urge = 0, last = 0, gur = 7, warn = 0, falls = 0, time = 0;
     return {
+      side: {
+        ...walk(E, { extra: () => G.in.b && !!E.on, pose: a => (a[7] ? { lr: -0.25, ll: -0.25, sr: 0.5, sl: 0.5, hipY: 0.75, ar: -0.5, al: -0.5, arz: 0.5, alz: -0.5, fr: -1, fl: -1, tx: 0.35 } : undefined) }), race: 45, on() {},
+        rise(a, fresh) { urge = Math.min(urge, 0.55); warn = 0; gur = 7; if (fresh) for (const c of checks) if (a[2] > c) last = c; E.pose = {}; E.place(0, 0.5, last || -2, 0); },
+      },
       state: { E, get urge() { return urge; }, get warn() { return warn; }, checks, rolls, calm(n) { urge = Math.max(0, urge - n); } },
       update(dt, t) {
         time += dt; for (const f of tickers) f(dt, t); rays.rotation.z = t * 0.2; ducks.forEach((d, i) => { d.position.y = -8.6 + Math.sin(t * 1.3 + i) * 0.35; d.rotation.y = Math.sin(t * 0.3 + i) + (i % 2 ? -1.5 : 1.5); });
@@ -62,7 +67,7 @@ export default {
         for (const c of checks) if (E.z > c - 0.5 && E.on && c > last) { last = c; urge = Math.max(0, urge - 0.1); Sfx.buy(); G.banner('Checkpoint'); }
         if (E.y < -8) { falls++; urge += 0.03; Sfx.denied(); G.burst(E.x, -8, E.z, 20, ['#fff', '#bfeaff'], 8, 0.4); E.place(0, 0.3, last || -2, 0); G.banner('Splash!'); }
         G.bar(urge, warn > 0 ? 'HOLD CLENCH!' : 'Urgency', urge > 0.7 || warn > 0 ? '#ff5a3c' : '#e8a04a'); G.stat(`${Math.max(0, Math.round(155 - E.z))} m to go`);
-        if (E.z > 155.3 && Math.abs(E.x) < 1.6) { E.p.root.visible = false; Sfx.door(); G.burst(0, 2, 156, 50, ['#ffd24a', '#fff'], 8, 0.2); G.win(urge < 0.5 ? 3 : urge < 0.78 ? 2 : 1, `Made it in ${Math.round(time)} seconds at ${Math.round(urge * 100)}% urgency${falls ? `, after ${falls} swim${falls > 1 ? 's' : ''}` : ''}. We will give her some privacy.`); }
+        if (E.z > 155.3 && Math.abs(E.x) < 1.6) { E.p.root.visible = false; Sfx.door(); G.burst(0, 2, 156, 50, ['#ffd24a', '#fff'], 8, 0.2); G.win(urge < 0.5 ? 3 : urge < 0.78 ? 2 : 1, `Made it in ${Math.round(time)} seconds at ${Math.round(urge * 100)}% urgency${falls ? `, after ${falls} swim${falls > 1 ? 's' : ''}` : ''}. Please knock.`); }
         else if (urge >= 1) { E.pose = { set: { tx: 0.7, hx: 0.5, ar: -1.5, al: -1.5, fr: -2, fl: -2 } }; G.banner('Too late'); G.lose(`${Math.round(155 - E.z)} meters short. Nobody saw anything. Clench the moment you see GURGLE.`); }
       },
     };

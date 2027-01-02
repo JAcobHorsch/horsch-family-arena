@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld, matFacet } from '../art.js';
 import { G, clamp, seeded, damp, rand, TAU } from '../engine.js';
+import { nameOf } from '../cast.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3();
 const ITEMS = [['Lettuce', '#7ec850'], ['Tomato', '#e8402f'], ['Salami', '#b8463a'], ['Cheese', '#ffc93a'], ['Onion', '#e8d4f0'], ['Ham', '#f29a9a'], ['Pickle', '#5a9a3a'], ['Pepperoni', '#c8382a']];
@@ -34,7 +35,7 @@ export default {
     const bun = (y, top) => { const m = new Mold().pill(0, 0, 0, 4, 10, '#d99a4a', { rz: Math.PI / 2, s: [0.42, 1, 1] }).box(0, top ? -1.5 : 1.5, 0, 16, 0.4, 7.4, '#fff0cc'); const o = m.mesh(matWorld); o.position.y = y; return o; };
     sub.add(bun(2, false)); const lid = bun(2, true); lid.visible = false; sub.add(lid);
     const M = G.person('cassandra'); M.root.position.set(0, 0, 12); M.root.scale.setScalar(4.2);
-    const B = G.person('brooks'); B.root.scale.setScalar(3); const spin = new THREE.Group();
+    const B = G.person(this.id === 'cassandra' ? 'brooks' : this.id), flier = nameOf(B.id);  B.root.scale.setScalar(3); const spin = new THREE.Group();
     const trail = []; for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? '#37b34a' : '#ffd24a', transparent: true, opacity: 0.55 * (1 - i / 26) })); m.scale.setScalar(0); G.scene.add(m); trail.push(m); } let ti = 0;
 
     const path = new THREE.CatmullRomCurve3([[0, 12, 30], [-22, 20, 44], [-44, 28, 34], [-62, 16, 10], [-52, 9, -14], [-28, 24, -44], [0, 12, -52], [24, 30, -58], [56, 24, -44], [62, 12, -14], [40, 9, 2], [30, 12, 8], [50, 27, 34], [26, 22, 58], [6, 30, 40], [-12, 13, 22]].map(p => new THREE.Vector3(...p)), true);
@@ -49,7 +50,18 @@ export default {
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.3, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd24a' })); G.scene.add(arrow);
     const P = new THREE.Vector3(0, 11, 20), cam = new THREE.Vector3(0, 13, 8);
     let yaw = 0, pitch = 0.15, roll = 0, sp = 15, giggle = 100, got = 0, time = 0, home = false, spinA = 0, crash = 0, h = 3.6;
+    const soar = (B, dt, t, x, y, z, yaw, pitch, turn) => {
+      B.root.position.set(x, y, z); B.root.rotation.set(0, 0, 0); B.root.rotation.order = 'YXZ'; B.root.rotation.y = yaw; B.root.rotation.x = Math.PI / 2 - pitch; B.root.rotateY(turn);
+      B.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: 0, al: 0, arz: -1.5 + Math.sin(t * 12) * 0.08, alz: 1.5 - Math.sin(t * 12) * 0.08, fr: 0, fl: 0, lr: 0.1 + Math.sin(t * 10) * 0.15, ll: 0.1 - Math.sin(t * 10) * 0.15, hx: -1 } });
+    };
     return {
+      side: {
+        body: B.root, angle: [3, 5], flat: [6], jump: 60, tag: 5.5, tagSize: 3, me: () => [P.x, P.y, P.z, yaw, pitch, -roll + spinA, G.in.a && giggle > 5],
+        craft(m) { m.q.root.scale.setScalar(3); return m.q.root; },
+        show(m, a, dt, t) { soar(m.q, dt, t, a[0], a[1], a[2], a[3], a[4], a[5]); if (Math.random() < (a[6] ? 0.8 : 0.35)) G.burst(a[0], a[1], a[2], 1, ['#37b34a', '#ffd24a'], 1, 0.6, 0); },
+        on([k, i]) { const q = ingr[i]; if (k === 'i' && q && q.on) { q.far = q.grab = true; } },
+        rise(a) { P.set(a[0] + 4, Math.max(4, a[1]), a[2] + 4); yaw = a[3]; pitch = 0.1; giggle = Math.max(giggle, 45); cam.copy(P); },
+      },
       state: { P, ingr, get got() { return got; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get home() { return home; } },
       update(dt, t) {
         const I = G.in; time += dt; crash -= dt;
@@ -60,13 +72,12 @@ export default {
         if (P.y < 1.8) { P.y = 1.8; pitch = 0.6; if (crash <= 0) { crash = 1; giggle -= 4 * (1 - U.a * 0.12); Sfx.jump(); G.pop('Boing!', P.x, P.y + 2, P.z, 34); G.burst(P.x, 0.5, P.z, 14, ['#7fb84a', '#fff'], 8, 0.5); } } if (P.y > 62) pitch = Math.min(pitch, -0.2);
         const far = Math.hypot(P.x, P.z); if (far > 96) { const a = Math.atan2(-P.x, -P.z); yaw += Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * dt * 2.5; }
         for (const [x, z, r, top] of [[-45, -28, 6.5, 17], [48, 30, 6.5, 17], [-30, 50, 6.5, 17], [-52, 12, 7, 8]]) { const d = Math.hypot(P.x - x, P.z - z); if (d < r + 1 && P.y < top + 1) { P.x = x + (P.x - x) / d * (r + 1); P.z = z + (P.z - z) / d * (r + 1); yaw = Math.atan2(P.x - x, P.z - z) + 0.8; if (crash <= 0) { crash = 1; giggle -= 4 * (1 - U.a * 0.12); Sfx.hit(); G.shake(0.5); G.pop('Bonk!', P.x, P.y + 2, P.z, 34); } } }
-        B.root.position.copy(P); B.root.rotation.set(0, 0, 0); B.root.rotation.order = 'YXZ'; B.root.rotation.y = yaw; B.root.rotation.x = Math.PI / 2 - pitch; B.root.rotateY(-roll + spinA);
-        B.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: 0, al: 0, arz: -1.5 + Math.sin(t * 12) * 0.08, alz: 1.5 - Math.sin(t * 12) * 0.08, fr: 0, fl: 0, lr: 0.1 + Math.sin(t * 10) * 0.15, ll: 0.1 - Math.sin(t * 10) * 0.15, hx: -1 } });
+        soar(B, dt, t, P.x, P.y, P.z, yaw, pitch, -roll + spinA);
         this.tt = (this.tt || 0) + dt; if (this.tt > 0.035) { this.tt = 0; trail[ti].position.copy(P).addScaledVector(V, -1.6); trail[ti].userData.k = 1; ti = (ti + 1) % 26; } for (const q of trail) { q.userData.k = Math.max(0, (q.userData.k || 0) - dt * 1.3); q.scale.setScalar(q.userData.k * (boost ? 1.5 : 0.8)); }
         let best = null, bd = 1e9;
         for (const q of ingr) { if (!q.on) continue; q.o.rotation.y = t * 1.4; q.ring.lookAt(G.camera.position); const d = q.o.position.distanceTo(P); if (d < bd) { bd = d; best = q; }
           if (d < 5 + U.w * 0.3 || q.grab) {
-            q.on = false; G.scene.remove(q.ring); got++; giggle = Math.min(100, giggle + 9); Sfx.coin(); G.pop(q.name + '!', P.x, P.y + 2.5, P.z, 34, '#ffd24a'); G.burst(P.x, P.y, P.z, 16, [q.c, '#fff'], 10, 0.4, 3);
+            q.on = false; G.scene.remove(q.ring); got++; giggle = Math.min(100, giggle + (q.far ? 4 : 9)); if (!q.far) { G.share('i', ingr.indexOf(q)); Sfx.coin(); } G.pop(q.name + '!', P.x, P.y + 2.5, P.z, 34, '#ffd24a'); G.burst(P.x, P.y, P.z, 16, [q.c, '#fff'], 10, 0.4, 3);
             q.o.position.set(rand(-4.5, 4.5), h, rand(-1, 1)); q.o.rotation.set(Math.PI / 2, 0, rand(0, 6)); q.o.scale.setScalar(1.35); sub.add(q.o); h += 0.36; q.fixed = true;
             if (got === N) { home = true; G.banner('Fly home to Mom!'); Sfx.buy(); }
           } }
@@ -75,8 +86,8 @@ export default {
         M.root.rotation.y = Math.atan2(P.x, P.z - 12); M.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: -2.6 + Math.sin(t * 6) * 0.2, al: -2.6 - Math.sin(t * 6) * 0.2, arz: -0.4, alz: 0.4 } });
         V2.copy(P).addScaledVector(V, innerWidth < innerHeight ? -13 : -10.5); V2.y += 3; cam.lerp(V2, 1 - Math.exp(-dt * 6)); cam.y = Math.max(1.5, cam.y); G.camera.position.copy(cam); V2.copy(P).addScaledVector(V, 7); G.camera.lookAt(V2); G.camera.rotateZ(-roll * 0.16); G.focus.copy(P); G.focus.y = 0;
         G.stat(`${got} of ${N}\ningredients`); G.bar(giggle / 100, 'Giggles', giggle < 25 ? '#ff5a3c' : '#37b34a');
-        if (home && P.distanceTo(V2.set(0, h + 2, 0)) < 11) { lid.visible = true; lid.position.y = h + 2; Sfx.stomp(); G.shake(0.6); G.burst(0, h, 0, 60, ['#ffd24a', '#7ec850', '#e8402f', '#fff'], 16, 0.6); G.win(time < 75 ? 3 : time < 105 ? 2 : 1, `The Little Bear Special, ${Math.round(h)} meters tall, in ${Math.round(time)} seconds. Brooks wants to go again.`); }
-        else if (giggle <= 0) { const n = got >= 20 ? 2 : got >= 12 ? 1 : 0; if (n) G.win(n, `Brooks ran out of giggles with ${got} ingredients. Still a solid sandwich.`); else G.lose(`Only ${got} ingredients before Brooks got bored. Follow the yellow arrow, and save the boost for long gaps.`); }
+        if (home && P.distanceTo(V2.set(0, h + 2, 0)) < 11) { lid.visible = true; lid.position.y = h + 2; Sfx.stomp(); G.shake(0.6); G.burst(0, h, 0, 60, ['#ffd24a', '#7ec850', '#e8402f', '#fff'], 16, 0.6); G.win(time < 75 ? 3 : time < 105 ? 2 : 1, `The Little Bear Special, ${Math.round(h)} meters tall, in ${Math.round(time)} seconds. ${flier} wants to go again.`); }
+        else if (giggle <= 0) { const n = got >= 20 ? 2 : got >= 12 ? 1 : 0; G.out(n, n ? `${flier} ran out of giggles with ${got} ingredients. Still a solid sandwich.` : `Only ${got} ingredients before the giggles ran out. Follow the yellow arrow, and save the boost for long gaps.`); }
       },
     };
   },

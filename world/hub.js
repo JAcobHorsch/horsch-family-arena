@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from './art.js';
 import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, stars, boot, leave } from './engine.js';
+import { BUILD } from './version.js';
 import { LEVELS, ALL, COOP, REUNION, COLISEUM } from './levels/index.js';
 import { Save } from './save.js';
 import { COLORS, nameOf, arena } from './cast.js';
@@ -120,3 +121,4 @@ onForm(id => { at = CAST.findIndex(c => c.id === id); openHub(); G.banner(arena(
 Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION, COLISEUM }, Team, openTown, openParty, openStation, openShop, Save, jump, play, swap });
 const invite = cleanCode(new URLSearchParams(location.search).get('join'));
 if (invite) openStation(() => openTown('coop'), invite); else if (location.hash === '#levels') openHub(); else openTown(); boot();
+$('build').textContent = $('stBuild').textContent = `Build ${BUILD}`;

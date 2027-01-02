@@ -24,6 +24,11 @@ const DOES = {
   dayne: ['Jumps higher', 'More falls allowed', 'Shrugs off hits', 'Better steering in the air'],
 };
 let at = 0, done = null;
+// a plain row with a price, for the Coliseum's gear
+export function upRow({ label, does, cost, maxed, off, go }) {
+  const d = document.createElement('div'), t = document.createElement('div'), h = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button');
+  d.className = 'up'; h.textContent = label; s.textContent = does; t.append(h, s); b.textContent = maxed ? 'Max' : cost; b.disabled = maxed || off; b.addEventListener('click', go); d.append(t, b); return d;
+}
 
 function draw() {
   const id = FAMILY[at], c = arena(id), u = Save.tiers(id), full = Save.maxed(id);

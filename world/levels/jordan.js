@@ -51,12 +51,12 @@ export default {
     const hood = new THREE.Group();
     hood.add(new Mold().box(0, -1.12, -1.9, 1.9, 0.25, 1.5, '#d8b04a').box(0, -0.98, -1.9, 0.3, 0.06, 1.5, '#3a3a44').box(0, -0.78, -1.15, 1.7, 0.06, 0.06, '#3a3a44').box(-0.85, -0.9, -1.15, 0.06, 0.3, 0.06, '#3a3a44').box(0.85, -0.9, -1.15, 0.06, 0.3, 0.06, '#3a3a44').mesh(matWorld, false)); G.scene.add(hood);
     const LOOP = 105, album = [];
-    let u = 0.0, yaw = 0, pitch = 0.02, zoom = false, z = 1, film = 24 + U.r * 2, cool = 0;
+    const u0 = (G.side ? G.side.seat : 0) * 0.024; let clicks = 0, u = u0, yaw = 0, pitch = 0.02, zoom = false, z = 1, film = 24 + U.r * 2, cool = 0;
     const size = s => s.h;
     function snap() {
       if (cool > 0) return;
       if (film <= 0) { Sfx.denied(); return; }
-      film--; cool = 0.55 * (1 - U.w * 0.1); Sfx.hit(); G.flash('#ffffff', 0.9);
+      film--; clicks++; cool = 0.55 * (1 - U.w * 0.1); Sfx.hit(); G.flash('#ffffff', 0.9);
       let best = null, bp = 0;
       for (const s of subs) {
         V.copy(s.mesh.position); V.y += size(s) * (s.h > 4 ? 0 : 0.5); const d = V.distanceTo(G.camera.position); V2.copy(V).project(G.camera);
@@ -73,9 +73,18 @@ export default {
       if (!best) { G.pop('A lovely photo of nothing', G.camera.position.x + Math.sin(yaw) * 4, 1.5, G.camera.position.z + Math.cos(yaw) * 4, 22); return; }
       const first = !best.score, better = bp > best.score;
       V.copy(best.mesh.position); G.pop(`${best.name}  ${bp}`, V.x, V.y + best.h + 0.3, V.z, 25, bp > 800 ? '#ffd24a' : '#fff', 1.6, 0.4);
-      if (better) best.score = bp; if (first) Sfx.coin(); if (bp > 800) Sfx.buy();
+      if (better) { best.score = bp; G.share('s', subs.indexOf(best), bp); } if (first) Sfx.coin(); if (bp > 800) Sfx.buy();
     }
     return {
+      side: {
+        body: hood, timed: true, angle: [1], flat: [3], tag: 1.5, me: () => [u, yaw, pitch, clicks], clock: v => (v === undefined ? u - u0 : (u = v + u0)),
+        craft(m) { m.jeep = hood.clone(); G.scene.add(m.jeep); m.jeep.userData.local = true; return m.q.root; },
+        show(m, a, dt, t) {
+          const p = path.getPointAt(((a[0] % 1) + 1) % 1), q = path.getTangentAt(((a[0] % 1) + 1) % 1); m.jeep.position.set(p.x, 2.1, p.z); m.jeep.rotation.y = Math.atan2(q.x, q.z) + Math.PI;
+          m.q.root.position.set(p.x, 0.75, p.z); m.q.root.rotation.y = a[1]; m.q.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: -1.9 - a[2], al: -1.9 - a[2], arz: 0.35, alz: -0.35, fr: -0.9, fl: -0.9 } }); if (m.click !== undefined && a[3] > m.click) { G.burst(p.x + Math.sin(a[1]) * 0.6, 2.2, p.z + Math.cos(a[1]) * 0.6, 10, ['#fff'], 3, 0.16); G.pop('Click!', p.x, 3.2, p.z, 24); } m.click = a[3];
+        },
+        on([k, i, n]) { const s = subs[i]; if (k === 's' && s && n > s.score) s.score = clamp(n, 0, 1300); }, rise() {},
+      },
       state: { subs, get film() { return film; }, aim(s) { V.copy(s.mesh.position); V.y += s.h * (s.h > 4 ? 0 : 0.5); V.sub(G.camera.position); yaw = Math.atan2(V.x, V.z); pitch = Math.atan2(V.y, Math.hypot(V.x, V.z)); } },
       update(dt, t) {
         const I = G.in; cool -= dt; u += dt / LOOP / (1 + U.a * 0.05);
@@ -91,8 +100,8 @@ export default {
         for (const s of subs) { s.update(dt, t); s.wow = Math.max(0, (s.wow || 0) - dt); }
         if (I.aHit) { G.camera.updateMatrixWorld(); snap(); }
         const n = subs.filter(s => s.score).length, pts = subs.reduce((a, s) => a + s.score, 0);
-        G.stat(`${n} of 8 found\n${pts} points\n${film} shots left`); G.bar(1 - u, 'Ride left', '#ffd24a');
-        if (u >= 1 || (film <= 0 && cool < 0)) {
+        G.stat(`${n} of 8 found\n${pts} points\n${film} shots left`); G.bar(1 - u + u0, 'Ride left', '#ffd24a');
+        if (u - u0 >= 1 || (film <= 0 && cool < 0 && G.team < 2)) {
           const el = document.createElement('div'); for (const s of subs) if (s.shot) { const i = new Image(); i.src = s.shot; i.alt = s.name; el.append(i); }
           const k = n >= 8 && pts > 5600 ? 3 : n >= 6 && pts > 3800 ? 2 : n >= 4 ? 1 : 0, msg = `${n} of 8 creatures for ${pts} points.`;
           if (k) G.win(k, msg + (k < 3 ? ' Catch them mid-action and fill the frame for more.' : ' Gallery worthy.'), el); else G.lose(msg + ' Look on both sides of the track, and up.', el);

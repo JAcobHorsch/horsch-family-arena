@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from '../art.js';
 import { G, Walker, shift, seeded, damp, TAU } from '../engine.js';
+import { walk } from '../side.js';
 
 export default {
   id: 'sonya', title: 'The Library in the Sky', kind: 'Floating platform climb', music: 'title',
@@ -24,7 +25,7 @@ export default {
     const fly = [];
     for (let i = 0; i < 16; i++) { const m = new THREE.Group(), c = COV[i % 6], wing = s => { const w = new Mold().box(s * 0.45, 0, 0, 0.9, 0.05, 1.2, c).box(s * 0.43, 0.05, 0, 0.82, 0.06, 1.1, '#fff7e2').mesh(matWorld); m.add(w); return w; }; fly.push({ m, l: wing(-1), r: wing(1), a: R() * TAU, y: R() * 42, d: 15 + R() * 12, v: 0.15 + R() * 0.2 }); G.scene.add(m); }
 
-    const S = new Walker('sonya', { glide: 1.9 * (1 - U.s * 0.06), speed: 6.4 * (1 + U.a * 0.025), jump: 9 * (1 + U.r * 0.02), dist: 7, pitch: 0.3, air: 6, auto: 1.1 });
+    const S = new Walker(this.id, { glide: 1.9 * (1 - U.s * 0.06), speed: 6.4 * (1 + U.a * 0.025), jump: 9 * (1 + U.r * 0.02), dist: 7, pitch: 0.3, air: 6, auto: 1.1 });
     const aura = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 14), new THREE.MeshBasicMaterial({ color: '#e0b8ff', transparent: true, opacity: 0, depthWrite: false })); G.scene.add(aura);
     const plats = [], over = [], book = (w, d, h, c) => {
       const m = new Mold(); m.box(0, -0.05, 0, w, 0.1, d, c).box(0, -h + 0.05, 0, w, 0.1, d, c).box(-w / 2 + 0.06, -h / 2, 0, 0.13, h, d, c).box(0.05, -h / 2, 0, w - 0.25, h - 0.2, d - 0.3, '#fff7e2');
@@ -55,14 +56,19 @@ export default {
     S.place(plats[0].x, 0, plats[0].z, Math.PI / 2);
     let check = plats[0], got = 0, falls = 0, t0 = 0, a = 0;
     return {
-      state: { S, plats, over, take(o, x, y, z) { o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', x, y + 2, z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }, get got() { return got; } },
+      side: {
+        ...walk(S, { extra: () => S.gliding, pose: a => (a[7] ? { ar: -0.2, al: -0.2, arz: -1.5, alz: 1.5, lr: 0.35, ll: 0.15, sr: 0.5, sl: 0.3 } : undefined) }), race: 45,
+        on([k, i]) { const o = over[i]; if (k === 'o' && o && o.on) { o.on = false; o.m.visible = false; got++; G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); } },
+        rise(a) { for (const p of plats) if (p.check && p.by < a[1] && p.i > check.i) check = p; S.place(check.x, check.y + 0.4, check.z, check.a + Math.PI / 2); },
+      },
+      state: { S, plats, over, take(o, x, y, z) { G.share('o', over.indexOf(o)); o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', x, y + 2, z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }, get got() { return got; } },
       update(dt, t) {
         t0 += dt;
         for (const p of plats) {
           let yy = p.by + Math.sin(t * 1.2 + p.i) * 0.08, aa = p.a;
           if (p.kind === 'slide') aa += Math.sin(t * 0.9 + p.i) * 0.17;
           if (p.kind === 'lift') yy += Math.sin(t * 1.1 + p.i) * 0.7;
-          if (p.kind === 'sink' || p.kind === 'page') { p.sink = S.on === p || G.pals.some(q => q.on === p) ? p.sink + dt * (p.kind === 'page' ? 1.5 : 0.7) : Math.max(0, p.sink - dt * 2); yy -= p.sink; }
+          if (p.kind === 'sink' || p.kind === 'page') { p.sink = S.on === p ? p.sink + dt * (p.kind === 'page' ? 1.5 : 0.7) : Math.max(0, p.sink - dt * 2); yy -= p.sink; }
           shift(p, Math.sin(aa) * p.orb, yy, Math.cos(aa) * p.orb); p.mesh.position.set(p.x, p.y, p.z);
           if (p.kind === 'page') p.mesh.rotation.z = Math.sin(t * 2 + p.i) * 0.04;
         }

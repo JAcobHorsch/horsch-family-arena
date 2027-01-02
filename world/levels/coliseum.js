@@ -5,6 +5,8 @@ import { G, TAU, clamp, damp, rand, pick, seeded } from '../engine.js';
 import { Plumber, Crew, addMonster } from '../plumbing.js';
 import { FAMILY, COLORS, nameOf } from '../cast.js';
 import { Save } from '../save.js';
+import { Gear, openGear, gearReady } from '../gear.js';
+import { resume } from '../engine.js';
 
 const HALF = Math.PI / 2, RIM = 23, GATES = [0.25, 0.75, 1.25, 1.75].map(k => k * Math.PI), FIELD = 13;
 const look = (m, y, z, k = 1, w = 0.17) => { for (const s of [-1, 1]) m.ball(s * w * k, y, z, 0.12 * k, '#fff').ball(s * w * k, y - 0.01, z + 0.08 * k, 0.06 * k, '#14101a').box(s * w * k, y + 0.14 * k, z + 0.04 * k, 0.24 * k, 0.05 * k, 0.07 * k, '#14101a', { rz: s * 0.45 }); return m; };
@@ -19,11 +21,12 @@ export const BEASTS = {
 };
 // what comes out, and from which wave
 const ROSTER = [['goose', 1, 1], ['clog', 1, 1.4], ['rat', 2, 1.2], ['cannon', 3, 2], ['pet', 4, 2.4], ['van', 6, 3.4], ['golem', 9, 7]];
+const WORTH = { goose: 3, clog: 3, mini: 1, rat: 4, cannon: 6, pet: 7, van: 10, golem: 20, champ: 40 };
 const CALLS = { 1: 'Let them in!', 3: 'Grease cannons!', 4: 'My Pet Monsters!', 6: 'Attack minivans!', 7: 'Tomatoes!', 9: 'Rust Golems!' };
 
 export default {
   id: 'jacob', key: 'coliseum', title: 'The Coliseum', kind: 'Endless monster waves',
-  line: '"Are you not entertained?"', goal: 'Every wave is bigger and meaner. How far can you get? Waves 5, 10 and 15 earn stars.',
+  line: '"Are you not entertained?"', paid: true, goal: 'Every wave is bigger and meaner. Grab coins, buy gear when you go down, and take the wave on again. Waves 5, 10 and 15 earn stars.',
   tip: 'Whack to combo, jump the gold rings, and grab sandwiches to heal.', keysTip: 'J whacks, Space jumps, K throws. Jump the gold rings and grab sandwiches to heal.', music: 'boss',
   controls: { stick: true, look: true, a: 'Whack', b: 'Jump', c: 'Spike', keys: { a: ['KeyJ'], b: ['Space'], c: ['KeyK'] } },
   build() {
@@ -44,9 +47,26 @@ export default {
 
     const keep = (b, r) => { const d = Math.hypot(b.x, b.z), hi = RIM - r; if (d > hi && !(b.fresh > 0)) { b.x *= hi / d; b.z *= hi / d; } };
     const P = new Plumber({ who, dist: 9.5, pitch: 0.42, solids: [{ x: 0, y: 0, z: 0, w: 200, d: 200, h: 1 }] }), crew = new Crew(P, keep); P.keep = keep; P.place(0, 0, 4, Math.PI);
-    let wave = 0, queue = [], gap = 0, rest = 2.5, lives = 2, down = 0, all = 0, kills = 0, ended = false, cheer = 0, toss = 6; const food = [], left = () => queue.length + crew.left;
+    const best0 = Save.wave; let wave = 0, queue = [], gap = 0, rest = 2.5, tries = 0, passed = 0, down = 0, all = 0, kills = 0, ended = false, cheer = 0, toss = 6; const food = [], left = () => queue.length + crew.left;
     const sandwich = () => new Mold().box(0, 0, 0, 0.7, 0.16, 0.7, '#e8b870').box(0, 0.12, 0, 0.78, 0.08, 0.78, '#6fc04a').box(0, 0.2, 0, 0.72, 0.1, 0.72, '#e8402f').box(0, 0.29, 0, 0.74, 0.07, 0.74, '#ffd24a').box(0, 0.4, 0, 0.7, 0.16, 0.7, '#e8b870').rod(0, 0.7, 0, 0.025, 0.025, 0.5, '#fff').ball(0, 0.95, 0, 0.08, '#37b34a');
     const drop = (x, z) => { const m = G.add(sandwich()); food.push({ m, x, z, t: 0 }); };
+    // coins fly to whoever is close, and everybody on the team gets them
+    const coins = [], geo = new THREE.CylinderGeometry(0.3, 0.3, 0.09, 14).rotateX(HALF), gold = new THREE.MeshLambertMaterial({ color: '#ffd24a', emissive: '#a86a00', emissiveIntensity: 0.5 });
+    const spill = (x, z, n) => { const k = Math.min(10, Math.ceil(n / 2)); for (let i = 0; i < k; i++) { if (coins.length > 70) { const q = coins.shift(); G.scene.remove(q.m); bank(q.v, x, z); } const m = new THREE.Mesh(geo, gold), a = rand(0, TAU), v = rand(1.5, 4.5); G.scene.add(m); coins.push({ m, x, y: 0.8, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: rand(5, 8), v: n / k, t: 0 }); } };
+    // friends' phones get the same news through note(), and keep their own purse
+    const tell = (k, ...a) => { G.note(k, ...a); hear(k, ...a); };
+    const bank = (v, x, z) => tell('coin', Math.round(v * 100) / 100, Math.round(x * 10) / 10, Math.round(z * 10) / 10);
+    const purse = () => `${Gear.coins} coin${Gear.coins === 1 ? '' : 's'}`;
+    const ok = new Set();
+    function hear(k, a, b) {
+      if (k === 'coin') { Gear.earn(Math.max(0, Math.min(60, +a || 0))); Sfx.coin(); }
+      else if (k === 'clear') { const n = Math.min(3, a / 5); Save.reached(a | 0); if (n >= 1 && Number.isInteger(a / 5)) { const pay = Save.finish('coliseum', n); G.later(1.2, () => { G.banner(`+${pay} stars!`); Sfx.ascend(); }); } }
+    }
+    function shop() {
+      const n = wave; ok.clear(); G.note('gear', n); openGear({ who, wave: n, host: true, quit() { resume(); over(); }, retry() {
+        tries++; resume(); crew.clear(); for (const q of [...food.splice(0), ...coins.splice(0)]) G.scene.remove(q.m); queue = []; rest = 0; Gear.fit(P); rise(); P.hp = P.max; P.en = 100; P.place(0, 0, 4, Math.PI); G.note('go'); open(n); } });
+      gearReady(0, G.pals.length);
+    }
     function open(n) {
       wave = n; const team = 1 + G.pals.length * 0.55, boss = n % 5 === 0; let pts = (3.5 + n * 1.9) * team * (boss ? 0.6 : 1); queue = []; const can = ROSTER.filter(r => r[1] <= n);
       if (boss) for (let i = 0; i < Math.ceil(n / 10); i++) queue.push('champ'); while (pts > 0.5) { const fit = can.filter(r => r[2] <= pts + 0.5); if (!fit.length) break; const r = Math.random() < 0.45 ? fit[fit.length - 1] : pick(fit); queue.push(r[0]); pts -= r[2]; }
@@ -56,26 +76,35 @@ export default {
       const b = pick(bars), x = Math.sin(b.a) * (RIM + 1.6), z = Math.cos(b.a) * (RIM + 1.6), e = crew.spawn(kind, x, z, { vx: -Math.sin(b.a) * 9, vz: -Math.cos(b.a) * 9, range: 99, fresh: 0.8 }); b.t = 1.3; const k = 1 + (wave - 1) * 0.055;
       e.hp *= k; e.K = { ...e.K, speed: e.K.speed * (1 + Math.min(0.5, wave * 0.018)), dmg: e.K.dmg * (1 + Math.min(1, wave * 0.035)) }; if (kind === 'champ') { const s = 1 + Math.min(0.6, wave * 0.02); e.K.size = s; e.r *= s; e.tall *= s; }
     }
-    crew.onKill = e => { kills++; cheer = Math.max(cheer, 0.5); if (e.kind === 'champ') { drop(e.x, e.z); drop(e.x + 1.5, e.z); G.banner('DOWN GOES THE CHAMPION'); G.slow(0.4, 0.2); } else if (Math.random() < 0.07) drop(e.x, e.z); };
+    crew.onKill = e => { kills++; spill(e.x, e.z, WORTH[e.kind] || 1); cheer = Math.max(cheer, 0.5); if (e.kind === 'champ') { drop(e.x, e.z); drop(e.x + 1.5, e.z); G.banner('DOWN GOES THE CHAMPION'); G.slow(0.4, 0.2); } else if (Math.random() < 0.07) drop(e.x, e.z); };
     P.onKo = () => { down = 8; P.away = true; G.banner(G.pals.some(p => !p.away) ? 'Hold on for the team!' : 'Down!'); cheer = 0; };
     function rise() { down = 0; P.away = false; P.hp = P.max * 0.7; P.safe = 2.5; P.p.root.rotation.x = 0; Sfx.ascend(); G.burst(P.x, 1, P.z, 40, ['#ffd24a', '#fff', COLORS[who]], 10, 0.3); for (const e of [...crew.list]) { const d = Math.hypot(e.x - P.x, e.z - P.z) || 1; if (d < 7) e.hurt(20, (e.x - P.x) / d, (e.z - P.z) / d, true, 14); } }
-    function over() { ended = true; const made = wave - 1 + (left() ? 0 : 1), record = Save.reached(made), n = made >= 15 ? 3 : made >= 10 ? 2 : made >= 5 ? 1 : 0, msg = `${nameOf(who)}${G.pals.length ? ` and ${G.pals.length} friend${G.pals.length > 1 ? 's' : ''}` : ''} cleared ${made} wave${made === 1 ? '' : 's'} and beat ${kills} monsters.${record && made ? ' That is a new record!' : ` Best so far: ${Save.wave}.`}`; if (n) G.win(n, msg + (n < 3 ? ` Clear wave ${n * 5 + 5} for the next star.` : '')); else G.lose(msg + ' Clear wave 5 for your first star.'); }
+    function over() { ended = true; const made = passed, record = made > best0, n = made >= 15 ? 3 : made >= 10 ? 2 : made >= 5 ? 1 : 0, msg = `${nameOf(who)}${G.pals.length ? ` and ${G.pals.length} friend${G.pals.length > 1 ? 's' : ''}` : ''} cleared ${made} wave${made === 1 ? '' : 's'} and beat ${kills} monsters${tries ? ` in ${tries + 1} tries` : ''}.${record && made ? ' That is a new record!' : ` Best so far: ${Math.max(best0, Save.wave)}.`}`; if (n) G.win(n, msg + (n < 3 ? ` Clear wave ${n * 5 + 5} for the next star.` : '')); else G.lose(msg + ' Clear wave 5 for your first star.'); }
     return {
-      state: { P, crew, food, get wave() { return wave; }, get down() { return down; }, get lives() { return lives; }, get left() { return left(); }, get kills() { return kills; } },
-      start() { G.banner('The Coliseum'); },
+      state: { P, crew, food, get wave() { return wave; }, get down() { return down; }, get tries() { return tries; }, get coins() { return coins; }, get left() { return left(); }, get kills() { return kills; } },
+      start() { G.banner('The Coliseum'); Gear.fit(P); P.hp = P.max; },
+      // what a friend's phone does with the host's news
+      purse, fit(Q) { Gear.fit(Q); Q.hp = Q.max; },
+      note(k, a) { if (k === 'gear') openGear({ who: Save.who, wave: a | 0, host: false, ready: () => window.WORLD.Team.say('ready'), quit: () => window.WORLD.Team.leave() }); else if (k === 'go') { if (G.mode === 'menu') resume(); window.WORLD.Team.game.me.again(); } else hear(k, a); },
+      ready(f) { ok.add(f.id); gearReady(G.pals.filter(p => ok.has(p.id)).length, G.pals.length); },
       update(dt, t) {
         if (ended) return; cheer -= dt;
-        if (down > 0) { down -= dt; P.safe = 1; P.vx = P.vz = 0; P.pose = {}; P.draw(dt); P.p.root.visible = true; P.p.root.rotation.x = damp(P.p.root.rotation.x, -1.45, 8, dt); const mates = G.pals.some(p => !p.away); all = mates ? 0 : all + dt; if (mates ? down <= 0 : all > 1.2) { all = 0; if (mates) rise(); else if (lives > 0) { lives--; G.banner(lives ? 'Get up!' : 'Last chance!'); rise(); } else { over(); return; } } } else { all = 0; P.update(dt); }
+        if (down > 0) { down -= dt; P.safe = 1; P.vx = P.vz = 0; P.pose = {}; P.draw(dt); P.p.root.visible = true; P.p.root.rotation.x = damp(P.p.root.rotation.x, -1.45, 8, dt); const mates = G.pals.some(p => !p.away); all = mates ? 0 : all + dt; if (mates ? down <= 0 : all > 1.2) { all = 0; if (mates) rise(); else { shop(); return; } } } else { all = 0; P.update(dt); }
         for (const e of crew.list) if (e.fresh > 0) e.fresh -= dt; crew.update(dt);
         if (rest > 0) { rest -= dt; if (rest <= 0) open(wave + 1); }
-        else { gap -= dt; if (queue.length && gap <= 0 && crew.left < FIELD + G.pals.length * 2) { enter(queue.shift()); gap = clamp(0.75 - wave * 0.03, 0.22, 0.75); } if (!left()) { rest = 4; cheer = 3; Sfx.victory(); G.banner(`Wave ${wave} cleared`); P.hp = Math.min(P.max, P.hp + P.max * 0.25); for (let i = 0; i < 1 + G.pals.length; i++) { const a = rand(0, TAU); drop(Math.sin(a) * 6, Math.cos(a) * 6); } Save.reached(wave); } }
+        else { gap -= dt; if (queue.length && gap <= 0 && crew.left < FIELD + G.pals.length * 2) { enter(queue.shift()); gap = clamp(0.75 - wave * 0.03, 0.22, 0.75); } if (!left()) { rest = 4; cheer = 3; Sfx.victory(); G.banner(`Wave ${wave} cleared`); P.hp = Math.min(P.max, P.hp + P.max * 0.25); for (let i = 0; i < 1 + G.pals.length; i++) { const a = rand(0, TAU); drop(Math.sin(a) * 6, Math.cos(a) * 6); } passed = wave; spill(0, 0, 4 + wave * 2); tell('clear', wave); } }
         // from wave 7 the crowd joins in
         if (wave >= 7 && rest <= 0 && (toss -= dt) < 0) { toss = Math.max(1.6, 5 - wave * 0.15); const f = pick(fans), m = pick([P, ...G.pals]); if (!m.away) { crew.glob(f.x, f.y + 1.5, f.z, m.x + m.vx * 0.6 + rand(-2, 2), m.z + m.vz * 0.6 + rand(-2, 2), 1.5, { size: 0.36, color: '#e8322a', rad: 1.5, dmg: 9 }); } }
         for (const b of bars) { b.t -= dt; b.o.position.y = damp(b.o.position.y, b.t > 0 ? 3.3 : 0, 7, dt); }
         for (let i = food.length - 1; i >= 0; i--) { const q = food[i]; q.t += dt; q.m.position.set(q.x, 0.55 + Math.sin(t * 3 + i) * 0.12, q.z); q.m.rotation.y = t * 2; const near = m => !m.away && Math.hypot(m.x - q.x, m.z - q.z) < 1.3 && m.y < 1.6, pal = near(P) ? P : G.pals.find(near); if (pal || q.t > 22) { if (pal) { if (pal === P) P.hp = Math.min(P.max, P.hp + 45 + U.a * 3); else pal.heal(); Sfx.coin(); G.pop('Yum!', q.x, 2.2, q.z, 30, '#4ae86a'); G.burst(q.x, 0.8, q.z, 12, ['#6fc04a', '#ffd24a', '#e8402f'], 4, 0.15); } G.scene.remove(q.m); food.splice(i, 1); } }
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const q = coins[i]; q.t += dt; let b = null, bd = 4.2; if (q.t > 0.5) for (const m of [P, ...G.pals]) if (!m.away) { const d = Math.hypot(m.x - q.x, m.z - q.z); if (d < bd) { bd = d; b = m; } }
+          if (b) { const k = 16 * dt / Math.max(bd, 0.3); q.x += (b.x - q.x) * Math.min(1, k); q.z += (b.z - q.z) * Math.min(1, k); q.y += (b.y + 0.9 - q.y) * Math.min(1, dt * 10); } else { q.vy -= 20 * dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (q.y < 0.4) { q.y = 0.4; q.vy *= -0.4; q.vx *= 0.6; q.vz *= 0.6; } keep(q, 0.5); }
+          q.m.position.set(q.x, q.y, q.z); q.m.rotation.y = t * 5 + i; if (b && bd < 0.8) { G.scene.remove(q.m); coins.splice(i, 1); bank(q.v, q.x, q.z); }
+        }
         const wild = cheer > 0; if (wild || (this.beat = !this.beat)) for (const f of fans) if (wild || (f.i % 7) === Math.floor(t * 2) % 7) crowd.set(f.i, f.x, f.y + Math.max(0, Math.sin(t * (wild ? 11 : 6) + f.ph)) * (wild ? 0.6 : 0.2), f.z, 0, f.a + Math.PI, 0);
         kin.forEach((m, i) => { m.position.y = 3 + Math.max(0, Math.sin(t * (wild ? 10 : 4) + i)) * (wild ? 0.7 : 0.2); });
-        G.stat(rest > 0 && wave ? `Wave ${wave + 1} in ${Math.ceil(rest)}` : wave ? `Wave ${wave}\n${left()} left` : 'Get ready'); G.bar(P.hp / P.max, down > 0 ? 'Down' : nameOf(who), P.hp < 50 ? '#ff5a3c' : '#4ae86a');
+        G.stat(rest > 0 && wave ? `Wave ${wave + 1} in ${Math.ceil(rest)}` : wave ? `Wave ${wave}\n${left()} left` : 'Get ready'); G.bar(P.hp / P.max, `${down > 0 ? 'Down' : nameOf(who)}: ${purse()}`, P.hp < 50 ? '#ff5a3c' : '#4ae86a');
       },
     };
   },

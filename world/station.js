@@ -4,6 +4,7 @@ import { Mold, Person } from './art.js';
 import { G, $, rand, drawFace, openLevel, openScene, openSheet, startPlay, setHome } from './engine.js';
 import { Truck } from './plumbing.js';
 import { Save } from './save.js';
+import { BUILD } from './version.js';
 import { FAMILY, COLORS, nameOf } from './cast.js';
 import { COOP } from './levels/index.js';
 import { setCrew } from './levels/coop.js';
@@ -18,6 +19,9 @@ const WHY = {
   full: 'That station is full. Four is the most it holds.',
   lost: 'Lost the connection to the host phone.',
 };
+// two phones with different versions can't agree on anything
+const old = v => `One phone has an older version of the game (this one is build ${BUILD}, the other is ${Number.isInteger(v) ? v : 'older'}). Refresh the page on both and try again.`;
+function warn(v) { note = old(v); draw(); if (G.mode === 'play') G.banner('A friend needs to refresh'); }
 let room = null, exit = null, note = '', me = 'host', playing = false, crew = null, shown = '';
 let players = {}, seats = Array(SEATS).fill(null);
 const form = id => !!Save.tiers(id).form;
@@ -65,7 +69,7 @@ function lobby() { stop(); crew = null; setCrew(null); openScene(SET); openSheet
 /* ------------------------------ host ------------------------------ */
 
 const person = m => ({ who: FAMILY.includes(m.who) ? m.who : 'jacob', form: m.form === true });
-function share() { for (const id of Object.keys(players)) if (id !== me) room.send({ k: 'lobby', you: id, players, seats, playing }, id); draw(); }
+function share() { for (const id of Object.keys(players)) if (id !== me) room.send({ k: 'lobby', you: id, players, seats, playing, v: BUILD }, id); draw(); }
 function sit(id, n) { if (playing || !Number.isInteger(n) || n < 0 || n >= SEATS || seats[n] === id || !players[id]) return; seats[seats.indexOf(id)] = seats[n]; seats[n] = id; share(); }
 const HOST = {
   open() { players = { host: { who: Save.who, form: form(Save.who) } }; seats = ['host', null, null, null]; draw(); },
@@ -77,7 +81,7 @@ const HOST = {
   },
   data(id, m) {
     if (m.k === 'hi') {
-      if (players[id]) return; const p = person(m), used = Object.values(players).map(q => q.who); if (used.includes(p.who)) { p.who = FAMILY.find(f => !used.includes(f)); p.form = false; }
+      if (players[id]) return; if (m.v !== BUILD) { room.send({ k: 'old', v: BUILD }, id); warn(m.v); return; } const p = person(m), used = Object.values(players).map(q => q.who); if (used.includes(p.who)) { p.who = FAMILY.find(f => !used.includes(f)); p.form = false; }
       const n = seats.indexOf(null); if (n < 0) return; players[id] = p; seats[n] = id; Sfx.door();
       // an empty hose on a truck that is already out gets a pair of hands right away
       const k = crew && playing ? [1, 3].find(i => crew.seats[i - 1] && !crew.seats[i]) : 0; if (k) { crew.seats[k] = id; crew.players[id] = p; tellCrew(); }
@@ -104,9 +108,10 @@ function start() {
 const checked = m => { const ps = {}; for (const [id, p] of Object.entries(m.players || {}).slice(0, SEATS)) if (p && typeof p === 'object') ps[id] = person(p); const ss = Array.from({ length: SEATS }, (_, i) => (Array.isArray(m.seats) && Object.hasOwn(ps, m.seats[i]) ? m.seats[i] : null)); return [ps, ss]; };
 const GUEST = {
   open() {}, drop() {},
-  join() { room.send({ k: 'hi', who: Save.who, form: form(Save.who) }); },
+  join() { room.send({ k: 'hi', who: Save.who, form: form(Save.who), v: BUILD }); },
   data(_, m) {
     if (String(m.k).startsWith('t.')) { if (!Team.on && (m.k === 't.town' || m.k === 't.level')) begin(party()); teamHear('host', m); return; }
+    if (m.k === 'old' || (m.k === 'lobby' && m.v !== BUILD)) { const r = room; room = null; if (r) r.close(); players = {}; seats = Array(SEATS).fill(null); note = old(m.v); draw(); return; }
     if (m.k === 'lobby') { [players, seats] = checked(m); me = String(m.you); playing = !!m.playing; draw(); }
     else if (m.k === 'go') { const [p, s] = checked(m); if (!s.includes(me)) return; playing = true; roll(p, s); }
     else if (m.k === 'crew' && crew) { const [p, s] = checked(m); Object.assign(crew.players, p); s.forEach((v, i) => { crew.seats[i] = v; }); }

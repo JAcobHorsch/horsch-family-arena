@@ -38,7 +38,7 @@ export const stars = Save.best;
 /* ------------------------------ sound ------------------------------ */
 
 let muted = false, chatter = 0;
-for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (tap && v === undefined) tap('sfx', [k]); if (!muted) play(v); }; }
+for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (G.hush) return; if (tap && v === undefined) tap('sfx', [k]); if (!muted) play(v); }; }
 let mood = null;
 export function music(m) { mood = m; if (muted) return; if (m) MUSIC.play(m); else MUSIC.stop(0.4); }
 $('mute').addEventListener('click', () => {
@@ -207,6 +207,9 @@ function stepPops(dt) {
 // Playing with other phones: the host's effects, scores and sounds are also passed to tap(name, args).
 let tap = null;
 export function setTap(f) { tap = f; }
+// Playing side by side: results go to judge(stars, text, extra, spent) first, which can hold on to them.
+let judge = null;
+export function setJudge(f) { judge = f; }
 let level = null, run = null, sun, skyDome, shakeAmt = 0, slowT = 0, slowK = 1, timers = [], afterRender = null, bannerT = 0;
 
 export const G = {
@@ -295,16 +298,22 @@ export const G = {
   slow(t, k = 0.1) { slowT = t; slowK = k; },
   later(t, fn) { timers.push({ t, fn }); },
   after(fn) { afterRender = fn; },
+  // the host telling friends' phones something only the level understands: their run.note(...) gets it
+  note(...a) { if (tap) tap('note', a); },
   music, rand, pick,
   // plain: true skips the final form even if it has been bought
   person(id, plain) { const p = new Person(id, !plain && !referee && Save.tiers(id).form); G.scene.add(p.root); return p; },
   // friends on other phones: what the host's level needs to know about each of them
   pals: [], walkers: [],
   up: NO_POWER, save: Save,
-  win(n, text, extra) { finish(clamp(n, 1, 3), text, extra); },
-  lose(text, extra) { finish(0, text, extra); },
+  win(n, text, extra) { if (!judge || !judge(clamp(n, 1, 3), text, extra, false)) finish(clamp(n, 1, 3), text, extra); },
+  lose(text, extra) { if (!judge || !judge(0, text, extra, true)) finish(0, text, extra); },
+  // ran dry: alone that is the result (0 stars loses), but with friends they can get you back up
+  out(n, text, extra) { if (!judge || !judge(n, text, extra, true)) finish(n, text, extra); },
+  // side by side with other phones: who else is here, and telling them what changed
+  side: null, hush: false, get team() { return G.side ? G.side.team : 1; }, share(...e) { if (G.side) G.side.share(e); },
 };
-for (const k of ['burst', 'pop', 'banner', 'stat', 'bar', 'flash', 'skyTint', 'music']) { const f = G[k]; G[k] = (...a) => { if (tap) tap(k, a); return f(...a); }; }
+for (const k of ['burst', 'pop', 'banner', 'stat', 'bar', 'flash', 'skyTint', 'music']) { const f = G[k]; G[k] = (...a) => { if (G.hush) return undefined; if (tap) tap(k, a); return f(...a); }; }
 addEventListener('resize', resize); resize();
 G.resize = resize;
 
@@ -423,14 +432,14 @@ export function leave() { if (G.mode !== 'menu' && level && level.quit) level.qu
 // A referee times the next level and takes its result instead of the star bank: { time, done({ n, left }), quit() }.
 export function setReferee(r) { referee = r; if (!r) $('clock').textContent = ''; }
 export function openHub() {
-  releaseAll(); Voices.stop(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; G.mode = 'hub'; run = hub.build(G);
+  releaseAll(); Voices.stop(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; judge = null; G.side = null; G.mode = 'hub'; run = hub.build(G);
   for (const e of document.querySelectorAll('.sheet, #hud, #team, #map')) e.classList.add('off');
   show('hub', true); music('campaign-map');
 }
 // Which buttons are on screen, for somebody whose controls are not the level's own.
 export function padKit(c) { $('hud').classList.remove('two'); for (const n of ['a', 'b', 'c']) { show('b' + n.toUpperCase(), !!c[n]); if (c[n]) G.label(n, c[n]); G.dim(n, false); } }
 export function openLevel(L) {
-  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
+  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; judge = null; G.side = L.side || null; G.hush = false; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
   for (const e of document.querySelectorAll('.sheet, #team, #map')) e.classList.add('off');
   show('hub', false); show('hud', false); show('meter', false); G.stat('');
   // other phones build the same level from the same random numbers and the host's save
@@ -452,7 +461,7 @@ export function openLevel(L) {
 export function openSheet(id) { releaseAll(); for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); show(id, true); G.mode = 'menu'; }
 export function resume() { for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); input.aHit = input.bHit = input.cHit = false; G.mode = 'play'; }
 export function openScene(L) {
-  releaseAll(); Voices.cast(null); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER;
+  releaseAll(); Voices.cast(null); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER; judge = null; G.side = null;
   for (const e of document.querySelectorAll('.sheet, #hud, #hub, #team, #map')) e.classList.add('off');
   run = L.build(G); music(L.music || 'campaign-map');
 }
@@ -461,8 +470,8 @@ function finish(n, text, extra) {
   if (G.mode !== 'play') return;
   G.mode = 'over'; releaseAll(); if (tap) tap('end', [n, text]);
   if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
-  let pay = 0; const mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
-  if (n) { pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
+  let pay = 0; const paid = level.paid, mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
+  if (n) { if (!paid) pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
   const done = level;
   setTimeout(() => {
     if (level !== done || G.mode !== 'over') return;
@@ -482,7 +491,10 @@ $('resHub').addEventListener('click', leave);
 $('resNext').addEventListener('click', () => hub.next(level));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); MUSIC.stop(0.1); } else if (mood && !muted && unlocked) MUSIC.play(mood); });
 let unlocked = false;
-addEventListener('pointerdown', () => { if (unlocked) return; unlocked = true; Sfx.unlock(); MUSIC.unlock(); if (mood && !muted) { MUSIC.stop(0); MUSIC.play(mood); } }, true);
+// iPhones only start sound from a finished tap, sometimes not the first one, and treat it as muted by the ring switch unless told it is a game.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older phone */ }
+const wake = () => { Sfx.unlock(); MUSIC.unlock(); if (!unlocked) { unlocked = true; if (mood && !muted) { MUSIC.stop(0); MUSIC.play(mood); } } };
+for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, wake, true);
 
 /* ------------------------------ loop ------------------------------ */
 

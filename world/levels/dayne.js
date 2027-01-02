@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld, matFacet, makeVolleyball } from '../art.js';
 import { G, Walker, shift, clamp, damp, rand, seeded, TAU } from '../engine.js';
+import { walk } from '../side.js';
 
 export default {
   id: 'dayne', title: 'Get to Kansas City', kind: 'Truck-top highway run', music: 'boss', expr: 'scared',
@@ -16,7 +17,7 @@ export default {
     const R = seeded(19), g = new Mold(); g.box(0, -0.3, 120, 700, 0.5, 900, '#d8b060').box(0, -0.02, 120, 24, 0.06, 900, '#4a4c58').box(-11.4, 0.02, 120, 0.25, 0.04, 900, '#fff').box(11.4, 0.02, 120, 0.25, 0.04, 900, '#ffd24a'); G.add(g, matWorld, false);
     const ROW = 180, dash = G.inst(new THREE.BoxGeometry(0.25, 0.04, 3), 110, { mat: new THREE.MeshBasicMaterial({ color: '#fff' }), cast: false }), props = [], PM = { wheat: new Mold(), pole: new Mold().rod(0, 5, 0, 0.16, 0.22, 10, '#7a5233').box(0, 9, 0, 3.4, 0.2, 0.2, '#7a5233'), barn: new Mold().box(0, 3, 0, 9, 6, 7, '#b8402f').box(0, 6.8, -2, 10, 0.3, 5, '#5a4a44', { rx: -0.6 }).box(0, 6.8, 2, 10, 0.3, 5, '#5a4a44', { rx: 0.6 }).rod(7, 5, 0, 2, 2, 10, '#d8dce8').ball(7, 10, 0, 2, '#b8c0d0') }; for (let i = 0; i < 24; i++) PM.wheat.box((R() - 0.5) * 6, 0.5, (R() - 0.5) * 6, 0.14, 1.1 + R() * 0.5, 0.14, i % 2 ? '#f0c850' : '#e0b040', { rz: R() * 0.3 - 0.15 }); const PI = { wheat: G.inst(PM.wheat, 60), pole: G.inst(PM.pole, 18), barn: G.inst(PM.barn, 8) }; for (const k in PI) for (let i = 0; i < PI[k].count; i++) props.push({ k, i, x: (i % 2 ? 1 : -1) * (k === 'pole' ? 14.5 : k === 'barn' ? 32 + R() * 20 : 15 + R() * 22), z: (i / PI[k].count) * 360, ry: R() * 6 });
 
-    const D = new Walker('dayne', { speed: 8.6, jump: 10.2 * (1 + U.w * 0.012), grav: 23, dist: 7.6, pitch: 0.34, air: 3.2 + U.s * 0.5, auto: 0.5 }), H = 3.6, trucks = [], COL = ['#e8524a', '#4a86e8', '#37b34a', '#8a4ae8', '#ff9a4a', '#fffaf0'], ADS = ['HM PLUMBING', 'KC BBQ', 'GOOSE LAW', 'TACOS', 'CHICKENS', 'DONUTS', 'VOLLEYBALLS', 'MINIVANS'];
+    const D = new Walker(this.id, { speed: 8.6, jump: 10.2 * (1 + U.w * 0.012), grav: 23, dist: 7.6, pitch: 0.34, air: 3.2 + U.s * 0.5, auto: 0.5 }), H = 3.6, trucks = [], COL = ['#e8524a', '#4a86e8', '#37b34a', '#8a4ae8', '#ff9a4a', '#fffaf0'], ADS = ['HM PLUMBING', 'KC BBQ', 'GOOSE LAW', 'TACOS', 'CHICKENS', 'DONUTS', 'VOLLEYBALLS', 'MINIVANS'];
     const mk = (kind, len, c) => { const m = new THREE.Group(), q = new Mold(); if (kind === 'flat') { q.box(0, H - 0.25, 0, 3.2, 0.5, len, '#8a6a4a'); for (let i = -len / 2 + 0.5; i < len / 2; i += 1) q.box(0, H + 0.01, i, 3.1, 0.03, 0.8, '#a88458'); q.box(0, 1.4, 0, 2.4, 1, len - 1, '#3a3c48'); } else if (kind === 'bounce') { q.box(0, 1.6, 0, 3.2, 1.6, len, '#e84ad0').box(0, H - 0.1, 0, 3.4, 0.2, len, '#4adbe8').box(0, H + 0.02, 0, 2.6, 0.05, len - 0.8, '#14101a'); for (let i = 0; i < 6; i++) q.rod((i % 2 ? 1.5 : -1.5), 2.9, (Math.floor(i / 2) - 1) * len * 0.4, 0.09, 0.09, 1.2, '#fff'); } else { q.box(0, H / 2 + 0.55, 0, 3.2, H - 1.1, len, c).box(0, H - 0.05, 0, 3.3, 0.12, len + 0.1, '#e8ecf4'); for (let i = -len / 2 + 1; i < len / 2; i += 1.5) q.box(0, H + 0.02, i, 3, 0.04, 0.14, '#c8ccd8'); }
       for (const z of [-len / 2 + 1, -len / 2 + 2.1, len / 2 - 1]) for (const x of [-1.3, 1.3]) q.rod(x, 0.55, z, 0.55, 0.55, 0.5, '#1c1c22', { rz: Math.PI / 2 }); q.box(0, 1.5, len / 2 + 1.3, 2.9, 1.8, 2, c === '#fffaf0' ? '#e8524a' : c).box(0, 2.2, len / 2 + 1.5, 2.95, 0.7, 1.7, '#9ad0f0').rod(-1.2, 0.55, len / 2 + 1.5, 0.55, 0.55, 0.5, '#1c1c22', { rz: Math.PI / 2 }).rod(1.2, 0.55, len / 2 + 1.5, 0.55, 0.55, 0.5, '#1c1c22', { rz: Math.PI / 2 }); m.add(q.mesh(matWorld)); return m; };
     const signs = ADS.map(a => G.sign(a, 5.2, 1.5, '#fffaf0', '#14101a', 0.8)); let z = 0, lane = 0; const ROWS = 30;
@@ -29,6 +30,10 @@ export default {
     const vb = Array.from({ length: 5 }, () => { const m = makeVolleyball(), s = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff3a2a', side: THREE.DoubleSide, transparent: true, depthWrite: false })); G.scene.add(m, s); m.position.y = s.position.y = -50; m.scale.setScalar(1.7); return { m, s, t: -1 }; }), gates = [0, 1].map(k => { const m = new THREE.Group(), q = new Mold().box(0, H + 0.75, 0, 24, 0.5, 0.35, '#ffd24a').rod(-12, 3, 0, 0.3, 0.3, 7, '#8a90a4').rod(12, 3, 0, 0.3, 0.3, 7, '#8a90a4'); for (let i = 0; i < 24; i++) q.box(-11.5 + i, H + 0.75, -0.19, 0.5, 0.5, 0.03, i % 2 ? '#14101a' : '#ffd24a', { rz: 0.4 }); m.add(q.mesh(matWorld)); G.scene.add(m); return { m, z: -60, on: false }; });
     D.place(0, H, trucks[0].bz - 3, 0); let falls = 0, time = 0, road = 0, ck = trucks[0], vt = 5, gt = 9, top = 0, hits = 0; const total = fin.bz;
     return {
+      side: {
+        ...walk(D), race: 40, on() {},
+        rise(a, fresh) { if (fresh) for (const q of trucks) if (q.check && q.bz < a[2] && q.bz > ck.bz) ck = q; falls = Math.min(falls, 10); D.place(ck.x, H + 1, ck.z - 2, 0); },
+      },
       state: { D, trucks, gates, fin, get falls() { return falls; } },
       update(dt, t) {
         time += dt; road += dt * 30;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from '../art.js';
 import { G, Walker, rand, clamp, seeded, TAU } from '../engine.js';
+import { walk } from '../side.js';
 
 export default {
   id: 'todd', title: 'Sugar Rush', kind: 'Giant smash-up', music: 'boss',
@@ -31,7 +32,7 @@ export default {
     for (let i = 0; i < 16; i++) donutM.box(Math.cos(i * 2.4) * (0.6 + (i % 3) * 0.15), Math.sin(i * 2.4) * (0.6 + (i % 3) * 0.15), 0.42, 0.13, 0.04, 0.04, CANDY[i % 6], { rz: i });
     const donuts = G.inst(donutM, 16);
 
-    const T = new Walker('todd', { z: GAP * 0.5, x: GAP * 0.5, floor: 0, speed: 5.6, dist: 6.2, pitch: 0.24, grav: 24 });
+    const T = new Walker(this.id, { z: GAP * 0.5, x: GAP * 0.5, floor: 0, speed: 5.6, dist: 6.2, pitch: 0.24, grav: 24 });
     const bld = [];
     let shops = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
@@ -57,20 +58,24 @@ export default {
 
     let sugar = 100, down = 0, swing = 0, swingT = 0, struck = false, needle = 0, combo = 0;
     const need = G.inst(new THREE.ConeGeometry(0.05, 0.9, 5).rotateX(Math.PI / 2), 40, { mat: new THREE.MeshBasicMaterial({ color: '#bff4ff' }), cast: false });
-    function hit(b, dmg) {
+    function hit(b, dmg, far) {
       if (b.off) return;
       b.hp -= dmg; b.lean = 0.16; G.shake(0.12);
       if (b.hp > 0) { Sfx.hit(); G.pop('Crack!', b.x, b.h + 0.4, b.z, 22); return; }
-      b.off = true; down++; combo++;
+      b.off = true; down++; combo++; if (!far) G.share('b', b.n);
       body.hide(b.n); roof.hide(b.n); Sfx.heavy(); G.shake(0.25);
       const n = Math.round(6 + b.h * 4);
       for (let i = 0; i < n; i++) { const q = rb[ri]; const s = rand(0.16, 0.5), a = rand(0, TAU); Object.assign(q, { x: b.x + rand(-0.5, 0.5) * b.w, y: rand(0.2, b.h), z: b.z + rand(-0.5, 0.5) * b.d, vx: Math.cos(a) * rand(1, 4.5) + T.vx * 0.5, vy: rand(2, 7), vz: Math.sin(a) * rand(1, 4.5) + T.vz * 0.5, r: rand(0, 6), s, life: rand(3, 6) }); rub.tint(ri, i % 3 ? b.c : '#fffaf0'); ri = (ri + 1) % RUB; }
       G.burst(b.x, 0.4, b.z, 12, ['#ffffff', b.c, '#ffe9f2'], 4, 0.26, 2);
       if (b.shop >= 0) { donuts.hide(b.shop); sugar = Math.min(100, sugar + 26); Sfx.coin(); G.pop('SUGAR!', b.x, b.h + 1.5, b.z, 38, '#ff9ac2'); }
       else if (combo % 5 === 0) G.pop(['Timber!', 'Delicious!', 'Oops!', 'Respect!'][combo / 5 % 4 | 0], b.x, b.h + 0.8, b.z, 32, '#ffd24a');
-      if (down >= bld.length) G.win(3, `All ${bld.length} buildings. There is no city left. Todd needs a nap.`);
+      if (down >= bld.length) G.win(3, `All ${bld.length} buildings. There is no city left. Nap time.`);
     }
     return {
+      side: {
+        ...walk(T, { extra: () => needle > 0 }), on([k, i]) { if (k === 'b' && bld[i]) hit(bld[i], 99, true); },
+        rise(a) { sugar = 55; T.pose = {}; swing = 0; T.p.root.rotation.x = 0; T.place(a[0] + 1, 0, a[2] + 1, a[3]); },
+      },
       state: { get down() { return down; }, get sugar() { return sugar; }, bld, T, hit, giveSugar(n) { sugar = Math.min(100, sugar + n); } },
       update(dt, t) {
         const I = G.in;
@@ -122,7 +127,7 @@ export default {
         G.stat(`${down} of ${bld.length}\nsmashed`);
         if (sugar <= 0) {
           const k = down / bld.length, n = k > 0.7 ? 3 : k > 0.45 ? 2 : k > 0.22 ? 1 : 0, msg = `${down} buildings flattened before the crash.`;
-          T.pose = { hurt: 9 }; if (n) G.win(n, msg + (n < 3 ? ' Hit more donut shops to keep going.' : '')); else G.lose(msg + ' Donut shops have a giant donut on the roof. Aim for those.');
+          T.pose = { hurt: 9 }; G.out(n, n ? msg + (n < 3 ? ' Hit more donut shops to keep going.' : '') : msg + ' Donut shops have a giant donut on the roof. Aim for those.');
         }
       },
       over(dt) { T.p.root.rotation.x = Math.max(-1.5, T.p.root.rotation.x - dt * 2.4); },

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from '../art.js';
 import { G, clamp, damp, lerp, rand, seeded, wrap, TAU } from '../engine.js';
+import { nameOf } from '../cast.js';
 import { KEYS, SLIME, wrench } from '../plumbing.js';
 
 const R0 = 6.5, STEP = 2;
@@ -53,16 +54,27 @@ export default {
     const WI = G.inst(wrench(), golds.length, { cast: false });
     const exit = new THREE.Mesh(new THREE.CircleGeometry(R0, 30), new THREE.MeshBasicMaterial({ color: '#d8fff0', side: THREE.DoubleSide, fog: false })); at(L - 4, 0, R0, o, up, fw); exit.position.copy(o); exit.lookAt(a3.copy(o).add(fw)); G.scene.add(exit);
 
-    const J = G.person('jacob'), board = new THREE.Group(); J.root.matrixAutoUpdate = board.matrixAutoUpdate = false; G.scene.add(board); { const m = new Mold().rod(0, 0.1, 0, 1.05, 1.1, 0.16, '#6a6f7e'); for (let i = -2; i < 3; i++) m.box(i * 0.36, 0.2, 0, 0.12, 0.06, 1.5, '#9aa0b0'); board.add(m.mesh(matWorld)); }
+    const mkBoard = () => { const board = new THREE.Group(); board.matrixAutoUpdate = false; G.scene.add(board); const m = new Mold().rod(0, 0.1, 0, 1.05, 1.1, 0.16, '#6a6f7e'); for (let i = -2; i < 3; i++) m.box(i * 0.36, 0.2, 0, 0.12, 0.06, 1.5, '#9aa0b0'); board.add(m.mesh(matWorld)); return board; }, J = G.person(this.id), board = mkBoard(), who = nameOf(this.id); J.root.matrixAutoUpdate = false;
+    const surf = (J, board, dt, t, s, th, h, sw, swT, hurt, vt, vh) => {
+      J.pose(dt, t, { speed: 0, swing: swT < 1 ? sw : 0, swingT: Math.min(1, swT), spikeT: -1, hurt, air: h > 0.5, vy: vh, set: swT < 1 || h > 0.5 || hurt > 0 ? undefined : { lr: 0.55, ll: -0.65, sr: 0.5, sl: 0.6, hipY: 0.72, tx: 0.25, arz: -1, alz: 1.1, ar: 0.2, al: -0.3, tz: vt * 0.12 } });
+      board.matrix.copy(frame(s, th, h)); board.matrixWorldNeedsUpdate = true; J.root.matrix.copy(frame(s, th, h + 0.2)); J.root.matrixWorldNeedsUpdate = true;
+    };
     const lamp = new THREE.PointLight('#fff2c8', 90, 40, 1.6); G.scene.add(lamp);
     let s = 6, th = low(6), vt = 0, h = 0, vh = 0, sp = 20, hearts = 5 + Math.floor(U.a / 2), safe = 0, sw = 0, swT = 1, got = 0, smash = 0, camTh = th, boost = 0, hurt = 0; const cp = new THREE.Vector3(), cl = new THREE.Vector3(), cu = new THREE.Vector3();
     const ouch = text => { if (safe > 0) return; hearts--; safe = 1.4; hurt = 0.4; sp *= 0.5; Sfx.hurt(); G.shake(0.5); G.flash(); at(s + 4, th, 2, o); G.pop(text, o.x, o.y, o.z, 34, '#ff9a8a'); };
-    function plunk(q) { q.on = false; CI.setMatrixAt(q.i, M.makeScale(0, 0, 0)); CI.instanceMatrix.needsUpdate = true; smash++; at(q.s, q.th, 1, o); G.burst(o.x, o.y, o.z, 26, SLIME, 9, 0.35, 0); G.pop(['Plunk!', 'Splunk!', 'KA-PLUNGE!', 'Gloop!'][smash % 4], o.x, o.y, o.z, 36, '#ffd24a'); Sfx.heavy(); G.shake(0.25); }
-    function gold(q) { q.on = false; got++; Sfx.coin(); }
+    function plunk(q, far) { q.on = false; if (!far) G.share('c', things.indexOf(q));  CI.setMatrixAt(q.i, M.makeScale(0, 0, 0)); CI.instanceMatrix.needsUpdate = true; smash++; at(q.s, q.th, 1, o); G.burst(o.x, o.y, o.z, 26, SLIME, 9, 0.35, 0); G.pop(['Plunk!', 'Splunk!', 'KA-PLUNGE!', 'Gloop!'][smash % 4], o.x, o.y, o.z, 36, '#ffd24a'); Sfx.heavy(); G.shake(0.25); }
+    function gold(q, far) { q.on = false; got++; if (!far) { G.share('g', golds.indexOf(q)); Sfx.coin(); } }
     return {
+      side: {
+        body: J.root, race: 12, angle: [1], flat: [3, 4, 5], tag: 2.6, me: () => [s, th, h, swT < 0.6 ? sw : 0, hurt > 0, boost > 0],
+        craft(m) { m.q.root.matrixAutoUpdate = false; m.board = mkBoard(); m.board.userData.local = true; m.q.root.add(new THREE.Object3D()); return m.q.root; },
+        show(m, a, dt, t) { if (a[3] && a[3] !== m.sw) m.swT = 0; m.sw = a[3] || m.sw; if (!a[3]) m.sw = 0; m.swT = Math.min(1, (m.swT === undefined ? 1 : m.swT) + dt / 0.36); surf(m.q, m.board, dt, t, a[0], a[1], a[2], m.sw || 1, m.sw ? m.swT : 1, a[4] ? 0.3 : 0, 0, 1); m.board.visible = true; if (Math.random() < 0.3) { at(a[0] - 0.8, a[1], 0.2, o); G.burst(o.x, o.y, o.z, 1, a[5] ? ['#7ae8ff', '#fff'] : SLIME, 2.5, 0.2, 0); } },
+        on([k, i]) { if (k === 'c' && things[i] && things[i].i !== undefined) plunk(things[i], true); else if (k === 'g' && golds[i] && golds[i].on) gold(golds[i], true); },
+        rise(a) { s = Math.max(6, a[0] - 4); camTh = th = a[1]; h = vh = vt = 0; sp = 20; hearts = Math.max(3, hearts); safe = 3; },
+      },
       state: { things, golds, plunk, gold, spot(q) { const v = new THREE.Vector3(); at(q.s, q.th, q.h || 1, v); return v; }, low, L, get dir() { return -sgn(); }, get s() { return s; }, get th() { return th; }, get h() { return h; }, get hearts() { return hearts; }, get got() { return got; } },
       update(dt, t) {
-        const I = G.in; boost -= dt; safe -= dt; hurt -= dt; sp = damp(sp, (21 + s / L * 11) * (boost > 0 ? 1.45 : 1), boost > 0 ? 3 : 1, dt); s += sp * dt;
+        const I = G.in; boost -= dt; safe -= dt; hurt -= dt; sp = damp(sp, (21 + s / L * 11) * (boost > 0 ? 1.45 : 1), boost > 0 ? 3 : 1, dt); s += sp * dt * (G.side ? 1 + clamp((G.side.lead(0) - s - 5) / 110, 0, 0.3) : 1);
         // right on the stick is right on the screen, wherever we are on the wall
         vt = damp(vt, -I.x * 2.7 + (Math.abs(I.x) < 0.15 ? clamp(wrap(low(s) - th), -1, 1) * 0.9 : 0), 7, dt); th += vt * dt * sgn();
         if (I.bHit && h <= 0) { vh = 11; Sfx.jump(); } vh -= 27 * dt; h += vh * dt; if (h <= 0) { if (vh < -6) { at(s, th, 0.2, o); G.burst(o.x, o.y, o.z, 6, SLIME, 3, 0.14, 0); Sfx.step(); } h = 0; vh = 0; }
@@ -78,11 +90,10 @@ export default {
         }
         golds.forEach((q, i) => { const ds = q.s - s; if (q.on && ds > -6 && ds < 95) { if (Math.abs(ds) < 1.6 && Math.abs(wrap(q.th - th)) * R0 < 1.9 + U.r * 0.2 && Math.abs((q.h || 1) - h - 0.9) < 1.7) { gold(q); WI.setMatrixAt(i, M.makeScale(0, 0, 0)); return; } M.makeRotationY(t * 3 + i); const m2 = M.clone(); WI.setMatrixAt(i, frame(q.s, q.th, q.h || 1, 1.25).multiply(m2)); } else WI.setMatrixAt(i, M.makeScale(0, 0, 0)); }); WI.instanceMatrix.needsUpdate = true;
         // rider
-        J.pose(dt, t, { speed: 0, swing: swT < 1 ? sw : 0, swingT: Math.min(1, swT), spikeT: -1, hurt, air: h > 0.5, vy: vh, set: swT < 1 || h > 0.5 || hurt > 0 ? undefined : { lr: 0.55, ll: -0.65, sr: 0.5, sl: 0.6, hipY: 0.72, tx: 0.25, arz: -1, alz: 1.1, ar: 0.2, al: -0.3, tz: vt * 0.12 } });
-        board.matrix.copy(frame(s, th, h)); board.matrixWorldNeedsUpdate = true; J.root.matrix.copy(frame(s, th, h + 0.2)); J.root.matrixWorldNeedsUpdate = true; J.root.visible = safe <= 0 || Math.sin(t * 42) > -0.3;
+        surf(J, board, dt, t, s, th, h, sw, swT, hurt, vt, vh); board.visible = true; J.root.visible = safe <= 0 || Math.sin(t * 42) > -0.3;
         if (Math.random() < 0.6) { at(s - 0.8, th, 0.2, o); G.burst(o.x, o.y, o.z, 1, boost > 0 ? ['#7ae8ff', '#fff'] : SLIME, 2.5, 0.2, 0); }
         camTh += wrap(th - camTh) * (1 - Math.exp(-dt * 6)); const tall = innerWidth < innerHeight; at(Math.max(0.5, s - (tall ? 8.5 : 7)), camTh, 3.7, cp, cu); at(s + 7, camTh + wrap(th - camTh) * 0.5, 1.6, cl); G.camera.up.copy(cu); G.camera.position.copy(cp); G.camera.lookAt(cl); at(s + 2, th, 4, lamp.position); G.zoom = damp(G.zoom, boost > 0 ? 1.2 : 1, 4, dt); G.resize();
-        G.stat(`${Math.max(0, Math.round(L - s))} m to go\n${got} of ${golds.length} wrenches`); G.bar(hearts / 5, 'Jacob', hearts < 3 ? '#ff5a3c' : '#4ae86a');
+        G.stat(`${Math.max(0, Math.round(L - s))} m to go\n${got} of ${golds.length} wrenches`); G.bar(hearts / 5, who, hearts < 3 ? '#ff5a3c' : '#4ae86a');
         if (hearts <= 0) G.lose(`Wiped out with ${Math.round(L - s)} m to go. Whack clogs before you reach them, and steer for the gap in every grate.`);
         else if (s > L - 12) { const f = got / golds.length; G.flash('#d8fff0', 0.9); G.win(f >= 0.6 && hearts >= 3 ? 3 : f >= 0.35 || hearts >= 4 ? 2 : 1, `${got} gold wrenches, ${smash} clogs plunged and ${hearts} of 5 hearts left. The Sewer Kingdom is straight ahead.`); }
       },
