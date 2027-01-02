@@ -50,7 +50,7 @@ export default {
     E.place(0, 0, -2, 0);
     let urge = 0, last = 0, gur = 7, warn = 0, falls = 0, time = 0;
     return {
-      state: { E, get urge() { return urge; }, get warn() { return warn; }, checks, rolls },
+      state: { E, get urge() { return urge; }, get warn() { return warn; }, checks, rolls, calm(n) { urge = Math.max(0, urge - n); } },
       update(dt, t) {
         time += dt; for (const f of tickers) f(dt, t); rays.rotation.z = t * 0.2; ducks.forEach((d, i) => { d.position.y = -8.6 + Math.sin(t * 1.3 + i) * 0.35; d.rotation.y = Math.sin(t * 0.3 + i) + (i % 2 ? -1.5 : 1.5); });
         const cl = G.in.b && E.on, v = Math.hypot(E.vx, E.vz);

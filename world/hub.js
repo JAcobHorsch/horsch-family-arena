@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { Mold, matWorld } from './art.js';
 import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, stars, boot, leave } from './engine.js';
-import { LEVELS, ALL, COOP, REUNION } from './levels/index.js';
+import { LEVELS, ALL, COOP, REUNION, COLISEUM } from './levels/index.js';
 import { Save } from './save.js';
 import { COLORS, nameOf, arena } from './cast.js';
 import { openTown, townSpot, REUNION_STARS } from './town.js';
 import { openShop, onForm } from './shop.js';
 import { openParty } from './party.js';
 import { openStation } from './station.js';
+import { Team, play, swap } from './together.js';
 import { cleanCode } from './net.js';
 
 // one pedestal per person; some people have several levels
@@ -112,9 +113,10 @@ $('goTown').addEventListener('click', () => { Save.who = CAST[at].id; openTown(t
 $('goParty').addEventListener('click', () => openParty(openHub));
 $('goCoop').addEventListener('click', () => openStation(openHub));
 $('goReunion').addEventListener('click', () => openLevel(REUNION));
+$('goColiseum').addEventListener('click', () => openLevel({ ...COLISEUM, id: Save.who }));
 $('goShop').addEventListener('click', () => openShop(CAST[at].id, openHub));
 // a final form gets its own curtain call
 onForm(id => { at = CAST.findIndex(c => c.id === id); openHub(); G.banner(arena(id).finalForm.name); for (let k = 0; k < 4; k++) setTimeout(() => G.mode === 'hub' && G.burst(at * GAP + G.rand(-1, 1), 2.5, 0.5, 40, ['#ffd24a', '#fff', COLORS[id]], 6, 0.16), k * 300); });
-Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION }, openTown, openParty, openStation, openShop, Save, jump });
+Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION, COLISEUM }, Team, openTown, openParty, openStation, openShop, Save, jump, play, swap });
 const invite = cleanCode(new URLSearchParams(location.search).get('join'));
 if (invite) openStation(() => openTown('coop'), invite); else if (location.hash === '#levels') openHub(); else openTown(); boot();

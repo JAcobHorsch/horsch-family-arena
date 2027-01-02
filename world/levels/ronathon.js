@@ -40,7 +40,7 @@ export default {
     const spawn = (i, n, big) => { const a = i / n * TAU + rand(0, 0.5), v = mkVan(big); Object.assign(v, { x: Math.sin(a) * (size - 2.5), z: Math.cos(a) * (size - 2.5), y: 14 + i * 2.5, vx: 0, vz: 0, vy: 0, yaw: a + Math.PI, st: 'drop', t: 0, hit: 0, spin: 0 }); vans.push(v); };
     const hurt = (fx, fz, v) => { if (safe > 0) return; hearts--; safe = 1.5; P.stun = 0.5; P.vx = fx; P.vz = fz; P.vy = 5; P.on = null; Sfx.hurt(); G.shake(0.5); G.flash(); G.pop(['Sign here!', 'Great mileage!', 'So roomy!', 'Low monthly!'][Math.floor(rand(0, 4))], P.x, P.y + 2.5, P.z, 32, '#ff8a7a'); };
     return {
-      state: { P, vans, get out() { return out; }, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; } },
+      state: { P, vans, get out() { return out; }, get hearts() { return hearts; }, get wave() { return wave; }, get size() { return size; }, shove(v, dx, dz, f) { v.vx = v.vx * 0.3 + dx * f; v.vz = v.vz * 0.3 + dz * f; v.vy = 3; v.st = 'hit'; v.t = 0; v.spin = rand(-6, 6); Sfx.heavy(); } },
       update(dt, t) {
         cool -= dt; safe -= dt; ringT = Math.min(1, ringT + dt * 2.6);
         if (G.in.bHit && cool <= 0) {

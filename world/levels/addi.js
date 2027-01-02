@@ -33,7 +33,7 @@ export default {
     const A = G.person('addi'), ski = G.add(new Mold().box(-0.17, 0.04, 0.1, 0.13, 0.05, 1.5, '#e84ad0').box(0.17, 0.04, 0.1, 0.13, 0.05, 1.5, '#e84ad0').box(-0.17, 0.12, 0.86, 0.13, 0.05, 0.25, '#e84ad0', { rx: -0.7 }).box(0.17, 0.12, 0.86, 0.13, 0.05, 0.25, '#e84ad0', { rx: -0.7 }));
     const a = { x: 0, s: 0, y: base(0), vy: 0, vx: 0, v: 20, air: 0 }; let wall = -46, frost = 100, got = 0, stun = 0, spin = 0, tricks = 0, bridge = null, falls = 0, time = 0, camY = base(0), lastG = 0;
     return {
-      state: { a, GAPS, hits, gems, RAMPS, get wall() { return wall; }, get got() { return got; }, get frost() { return frost; } },
+      state: { a, GAPS, hits, spot: q => ({ x: cx(q.s) + q.x, y: gy(q) + (q.up || 1), z: q.s }), pick(i) { gems[i].on = false; gm.hide(i); got++; frost = Math.min(100, frost + 4); Sfx.coin(); }, hold(n) { wall -= n; }, gems, RAMPS, get wall() { return wall; }, get got() { return got; }, get frost() { return frost; } },
       update(dt, t) {
         const I = G.in; time += dt; stun -= dt; const g = gap(a.s), gy0 = g ? -1e9 : ground(a.x, a.s), tuck = Math.max(0, I.y);
         a.v = damp(a.v, stun > 0 ? 13 : 29 + tuck * 5 + a.s * 0.0035, 1.1, dt); a.vx = damp(a.vx, I.x * -15, a.air > 0.1 ? 2.5 : 6, dt); a.x = clamp(a.x + a.vx * dt, -14, 14); a.s += a.v * dt;

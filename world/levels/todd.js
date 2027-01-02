@@ -71,7 +71,7 @@ export default {
       if (down >= bld.length) G.win(3, `All ${bld.length} buildings. There is no city left. Todd needs a nap.`);
     }
     return {
-      state: { get down() { return down; }, get sugar() { return sugar; }, bld, T },
+      state: { get down() { return down; }, get sugar() { return sugar; }, bld, T, hit, giveSugar(n) { sugar = Math.min(100, sugar + n); } },
       update(dt, t) {
         const I = G.in;
         if (I.aHit && !swing) { swing = T.last = (T.last || 0) % 3 + 1; swingT = 0; struck = false; }

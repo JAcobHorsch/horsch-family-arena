@@ -16,7 +16,7 @@ export const TAU = Math.PI * 2;
 // repeatable randomness, so a level is laid out the same way every time
 export function seeded(n) { return () => (n = (n * 16807) % 2147483647) / 2147483647; }
 
-const matPlain = new THREE.MeshLambertMaterial();
+export const matPlain = new THREE.MeshLambertMaterial();
 const canvas = $('view');
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
@@ -38,7 +38,7 @@ export const stars = Save.best;
 /* ------------------------------ sound ------------------------------ */
 
 let muted = false, chatter = 0;
-for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (!muted) play(v); }; }
+for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (tap && v === undefined) tap('sfx', [k]); if (!muted) play(v); }; }
 let mood = null;
 export function music(m) { mood = m; if (muted) return; if (m) MUSIC.play(m); else MUSIC.stop(0.4); }
 $('mute').addEventListener('click', () => {
@@ -176,7 +176,7 @@ const FX = 420, bitGeo = new THREE.IcosahedronGeometry(1, 0);
 let bits, bit, bitAt;
 function makeBits(scene) {
   bits = new THREE.InstancedMesh(bitGeo, new THREE.MeshLambertMaterial({ flatShading: true }), FX);
-  bits.frustumCulled = false; bit = Array.from({ length: FX }, () => ({ life: 0 })); bitAt = 0;
+  bits.frustumCulled = false; bits.userData.local = true; bit = Array.from({ length: FX }, () => ({ life: 0 })); bitAt = 0;
   for (let i = 0; i < FX; i++) { bits.setMatrixAt(i, M4.makeScale(0, 0, 0)); bits.setColorAt(i, COL.set('#fff')); }
   scene.add(bits);
 }
@@ -204,6 +204,9 @@ function stepPops(dt) {
 
 /* ------------------------------ G ------------------------------ */
 
+// Playing with other phones: the host's effects, scores and sounds are also passed to tap(name, args).
+let tap = null;
+export function setTap(f) { tap = f; }
 let level = null, run = null, sun, skyDome, shakeAmt = 0, slowT = 0, slowK = 1, timers = [], afterRender = null, bannerT = 0;
 
 export const G = {
@@ -225,7 +228,7 @@ export const G = {
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 700; COL.copy(a).lerp(y > 0 ? b : d, Math.pow(Math.abs(y), 0.55)); c.push(COL.r, COL.g, COL.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     skyDome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-    skyDome.renderOrder = -2; s.add(skyDome);
+    skyDome.renderOrder = -2; skyDome.userData.local = true; s.add(skyDome);
     if (o.stars) {
       const sp = [];
       for (let i = 0; i < o.stars; i++) { V1.set(rand(-1, 1), rand(-0.9, 1), rand(-1, 1)).setLength(650); sp.push(V1.x, V1.y, V1.z); }
@@ -295,10 +298,13 @@ export const G = {
   music, rand, pick,
   // plain: true skips the final form even if it has been bought
   person(id, plain) { const p = new Person(id, !plain && !referee && Save.tiers(id).form); G.scene.add(p.root); return p; },
+  // friends on other phones: what the host's level needs to know about each of them
+  pals: [], walkers: [],
   up: NO_POWER, save: Save,
   win(n, text, extra) { finish(clamp(n, 1, 3), text, extra); },
   lose(text, extra) { finish(0, text, extra); },
 };
+for (const k of ['burst', 'pop', 'banner', 'stat', 'bar', 'flash', 'skyTint', 'music']) { const f = G[k]; G[k] = (...a) => { if (tap) tap(k, a); return f(...a); }; }
 addEventListener('resize', resize); resize();
 G.resize = resize;
 
@@ -310,7 +316,7 @@ G.resize = resize;
 export function shift(s, x, y, z) { s.dx = x - s.x; s.dy = y - s.y; s.dz = z - s.z; s.x = x; s.y = y; s.z = z; }
 export class Walker {
   constructor(id, o = {}) {
-    this.p = G.person(id);
+    this.p = o.person || G.person(id); G.walkers.push(this);
     this.id = id;
     Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, r: 0.34, speed: 6.4, jump: 9, grav: 24, dist: 6.4, camYaw: 0, pitch: 0.32, solids: [], floor: -1e9, coyote: 0, buf: 0, idle: 9, fall: -0, stun: 0, pose: {}, h: 1.75 * this.p.size }, o);
     this.cx = this.x; this.cy = this.y + this.h; this.cz = this.z;
@@ -348,7 +354,7 @@ export class Walker {
       else { const nx = clamp(this.x, q.x - q.w / 2, q.x + q.w / 2), nz = clamp(this.z, q.z - q.d / 2, q.z + q.d / 2); ox = this.x - nx; oz = this.z - nz; d = Math.hypot(ox, oz); if (d > this.r) continue; }
       if (q.y <= was + 0.38 + Math.max(0, q.dy || 0)) { if (q.y >= top && d < this.r * 0.75 && this.y <= q.y + stick2) { top = q.y; hit = q; } continue; }
       if (q.y - q.h >= was + this.h * 0.95) { if (this.y + this.h > q.y - q.h && this.vy > 0) { this.vy = 0; this.y = q.y - q.h - this.h; } continue; }
-      if (q.touch) q.touch(this);
+      if (q.touch && !this.mate) q.touch(this);
       if (q.ghost) continue;
       if (q.r !== undefined) { const l = Math.hypot(ox, oz) || 1, R = q.r + this.r; this.x = q.x + ox / l * R; this.z = q.z + oz / l * R; }
       else if (d > 1e-5) { this.x += ox / d * (this.r - d); this.z += oz / d * (this.r - d); }
@@ -358,7 +364,7 @@ export class Walker {
     if (this.vy <= 0 && top > -1e8 && this.y <= top + stick2) {
       if (!on && this.vy < -9) { G.burst(this.x, top + 0.05, this.z, 6, ['#e6dcc0', '#cbbf9c'], 2.2, 0.1); Sfx.step(); }
       this.y = top; this.vy = 0; this.on = hit || {}; this.hop = false;
-      if (this.on.touch && hit) this.on.touch(this);
+      if (this.on.touch && hit && !this.mate) this.on.touch(this);
       if (this.on.bounce) { this.vy = this.on.bounce; this.on = null; Sfx.jump(); }
     }
     this.draw(dt, o);
@@ -371,11 +377,22 @@ export class Walker {
     if (o.noCam) return;
     this.idle += dt;
     if (this.idle > 1 && v > 1.5 && this.auto !== 0) { const off = wrap(Math.atan2(this.vx, this.vz) - this.camYaw); if (Math.abs(off) < 2.4) this.camYaw += off * dt * (this.auto || 0.9); }
-    const f = 1 - Math.exp(-dt * 14), d = this.dist * (innerWidth < innerHeight ? 1.2 : 1);
+    const f = 1 - Math.exp(-dt * 14); let d = this.dist * (innerWidth < innerHeight ? 1.2 : 1);
     this.cx += (this.x - this.cx) * f; this.cz += (this.z - this.cz) * f; this.cy += (this.y + this.h * 0.85 - this.cy) * (1 - Math.exp(-dt * 8));
+    if (this.clip) { const k = this.clear(d); this.pull = k < (this.pull || d) ? k : damp(this.pull || d, k, 4, dt); d = Math.min(d, this.pull); }
     camera.position.set(this.cx - Math.sin(this.camYaw) * Math.cos(this.pitch) * d, Math.max(this.cy + Math.sin(this.pitch) * d, this.camFloor === undefined ? -1e9 : this.camFloor), this.cz - Math.cos(this.camYaw) * Math.cos(this.pitch) * d);
     camera.lookAt(this.cx, this.cy + 0.1, this.cz);
     G.focus.set(this.x, this.y, this.z);
+  }
+  // how far back the camera can go before a tall wall gets in the way
+  clear(d) {
+    const c = Math.cos(this.pitch), X = -Math.sin(this.camYaw) * c, Y = Math.sin(this.pitch), Z = -Math.cos(this.camYaw) * c; let best = d;
+    for (const q of this.solids) {
+      if (q.off || q.ghost || q.r !== undefined || q.h < 2.2 || q.y < this.cy) continue; let a = 0, b = best;
+      for (const [o, v, lo, hi] of [[this.cx, X, q.x - q.w / 2, q.x + q.w / 2], [this.cy, Y, q.y - q.h, q.y], [this.cz, Z, q.z - q.d / 2, q.z + q.d / 2]]) { if (Math.abs(v) < 1e-6) { if (o < lo || o > hi) b = -1; continue; } const m = (lo - o) / v, n = (hi - o) / v; a = Math.max(a, Math.min(m, n)); b = Math.min(b, Math.max(m, n)); }
+      if (b >= a && a > 0) best = a;
+    }
+    return Math.max(2.2, best - 0.35);
   }
 }
 
@@ -394,7 +411,7 @@ function clearScene() {
 }
 function newScene() {
   clearScene();
-  G.scene = new THREE.Scene(); G.time = 0; G.zoom = 1; G.focus.set(0, 0, 0); shakeAmt = slowT = 0; sun = skyDome = null; G.clouds = null;
+  G.scene = new THREE.Scene(); G.walkers = []; G.time = 0; G.zoom = 1; G.focus.set(0, 0, 0); shakeAmt = slowT = 0; sun = skyDome = null; G.clouds = null;
   camera.up.set(0, 1, 0); camera.near = 0.1; makeBits(G.scene); resize();
 }
 const show = (id, on) => $(id).classList.toggle('off', !on);
@@ -402,7 +419,7 @@ let hub = null, referee = null, home = null;
 export function setHub(h) { hub = h; }
 // Where "Levels" and Escape lead: the line-up, unless the level was entered from town.
 export function setHome(f) { home = f; }
-export function leave() { if (G.mode === 'menu' && level && level.close) level.close(); else if (referee) { const r = referee; referee = null; $('clock').textContent = ''; r.quit(); } else if (home && !(level && level.town)) home(); else openHub(); }
+export function leave() { if (G.mode !== 'menu' && level && level.quit) level.quit(); else if (G.mode === 'menu' && level && level.close) level.close(); else if (referee) { const r = referee; referee = null; $('clock').textContent = ''; r.quit(); } else if (home && !(level && level.town)) home(); else openHub(); }
 // A referee times the next level and takes its result instead of the star bank: { time, done({ n, left }), quit() }.
 export function setReferee(r) { referee = r; if (!r) $('clock').textContent = ''; }
 export function openHub() {
@@ -410,12 +427,15 @@ export function openHub() {
   for (const e of document.querySelectorAll('.sheet, #hud, #team, #map')) e.classList.add('off');
   show('hub', true); music('campaign-map');
 }
+// Which buttons are on screen, for somebody whose controls are not the level's own.
+export function padKit(c) { $('hud').classList.remove('two'); for (const n of ['a', 'b', 'c']) { show('b' + n.toUpperCase(), !!c[n]); if (c[n]) G.label(n, c[n]); G.dim(n, false); } }
 export function openLevel(L) {
   releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
   for (const e of document.querySelectorAll('.sheet, #team, #map')) e.classList.add('off');
   show('hub', false); show('hud', false); show('meter', false); G.stat('');
-  run = L.build(G); input.lookX = input.lookY = 0;
-  run.update(0.0001, 0);
+  // other phones build the same level from the same random numbers and the host's save
+  const chance = Math.random; if (L.seed) Math.random = seeded(L.seed); if (L.lend) { Save.borrow(L.lend); G.up = L.town ? NO_POWER : Save.power(L.id); }
+  try { run = L.build(G); input.lookX = input.lookY = 0; run.update(0.0001, 0); } finally { Math.random = chance; Save.borrow(null); }
   const c = L.controls;
   $('hud').classList.toggle('two', !!c.two);
   show('bA', !!c.a && !c.taps); show('bB', !!c.b && !c.taps); show('bC', !!c.c && !c.taps); if (c.c) G.label('c', c.c); G.dim('c', false); if (c.a) G.label('a', c.a); if (c.b) G.label('b', c.b); G.dim('a', false); G.dim('b', false);
@@ -424,7 +444,7 @@ export function openLevel(L) {
   drawFace($('introFace'), L.id, L.expr || 'determined', 1);
   $('hudName').textContent = L.title; $('quit').textContent = L.town ? 'Menu' : referee ? 'Quit' : home ? 'Town' : 'Levels'; $('introBack').textContent = $('resHub').textContent = home ? 'Town' : 'Levels';
   // a level played with other phones goes back to their shared lobby, and only the host can start another
-  if (L.room) $('quit').textContent = 'Leave'; show('resAgain', !L.room); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Back to the station' : 'Next';
+  if (L.room) $('quit').textContent = L.room; show('resAgain', !L.room); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Continue' : 'Next';
   Voices.stop(); Voices.cast(L.town ? null : L.id); chatter = 25;
   if (L.town || referee) startPlay(); else { show('intro', true); Voices.say(L.id, L.line.replace(/"/g, '')); }
 }
@@ -439,7 +459,7 @@ export function openScene(L) {
 export function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = input.cHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
 function finish(n, text, extra) {
   if (G.mode !== 'play') return;
-  G.mode = 'over'; releaseAll();
+  G.mode = 'over'; releaseAll(); if (tap) tap('end', [n, text]);
   if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
   let pay = 0; const mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
   if (n) { pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
@@ -457,7 +477,7 @@ function finish(n, text, extra) {
 $('introGo').addEventListener('click', startPlay);
 $('introBack').addEventListener('click', leave);
 $('quit').addEventListener('click', leave);
-$('resAgain').addEventListener('click', () => openLevel(level));
+$('resAgain').addEventListener('click', () => (level.again ? level.again() : openLevel(level)));
 $('resHub').addEventListener('click', leave);
 $('resNext').addEventListener('click', () => hub.next(level));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); MUSIC.stop(0.1); } else if (mood && !muted && unlocked) MUSIC.play(mood); });

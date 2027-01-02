@@ -28,7 +28,7 @@ export class Room {
     peer.on('open', () => {
       if (this.dead || this.ready) return;
       this.ready = true;
-      if (this.host) { clearTimeout(this.wait); this.on.open(this.code); } else this.link(peer.connect(PREFIX + this.code, { serialization: 'json', reliable: true }));
+      if (this.host) { clearTimeout(this.wait); this.on.open(this.code); } else this.link(peer.connect(PREFIX + this.code, { serialization: 'binary', reliable: true }));
     });
     peer.on('connection', c => { if (this.host) this.link(c); else c.close(); });
     // losing the matchmaking server does not hurt phones that are already connected
@@ -56,8 +56,10 @@ export class Room {
   check() { const now = performance.now(), gap = now - (this.looked || now); this.looked = now; for (const [id, l] of this.links) { if (gap > 3000) l.heard = now; else if (now - l.heard > SILENT) this.cut(id, l.c); else if (l.c.open) l.c.send({ k: 'beat' }); } }
   quiet() { let q = 0; for (const l of this.links.values()) q = Math.max(q, performance.now() - l.heard); return q; }
   send(msg, id) { for (const [k, l] of this.links) if ((!id || k === id) && l.c.open) l.c.send(msg); }
-  // skip a position update rather than let them pile up on a slow connection
-  stream(msg) { for (const l of this.links.values()) if (l.c.open && !(l.c.dataChannel && l.c.dataChannel.bufferedAmount > 30000)) l.c.send(msg); }
+  // positions: check `clear` first and skip one rather than let them pile up on a slow connection
+  stream(msg) { if (!this.clear) return; for (const l of this.links.values()) if (l.c.open) l.c.send(msg); }
+  // true when every phone is keeping up
+  get clear() { for (const l of this.links.values()) if (l.c.open && ((l.c.dataChannel && l.c.dataChannel.bufferedAmount > 40000) || l.c.bufferSize > 1)) return false; return true; }
   fail(why) { if (this.dead) return; this.close(); this.on.fail(why); }
   close() { this.dead = true; clearTimeout(this.wait); clearInterval(this.beat); for (const l of this.links.values()) l.c.close(); this.links.clear(); const p = this.peer; if (p) setTimeout(() => p.destroy(), 200); }
 }

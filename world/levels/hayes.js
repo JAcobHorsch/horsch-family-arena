@@ -52,7 +52,7 @@ export default {
     const hitBoss = (s, n) => { if (s.hp <= 0) return; if (s.head && alive() > 0) { Sfx.step(); return; } s.hp -= n; s.fl = 0.1; if (s.hp <= 0) { boom(s.m.position.x, s.m.position.y, s.m.position.z, s.head ? 3 : 1.5); if (s.head) { dead = 0.01; G.slow(1, 0.25); G.banner("SCHOOL'S OUT!"); } else { s.m.visible = false; G.pop('GRADE CHANGED!', s.m.position.x, s.m.position.y + 2, s.m.position.z, 30, '#7affc0'); if (!alive()) G.banner('Now the head!'); } } };
     const targets = () => boss ? boss.parts.filter(s => s.hp > 0 && (!s.head || !alive())).map(s => ({ s, get x() { return s.m.position.x; }, get y() { return s.m.position.y; }, get z() { return s.m.position.z; }, get dead() { return s.hp <= 0; } })) : foes.filter(f => !f.dead && f.z < -6);
     return {
-      state: { p, foes, blocks, ringsA, get boss() { return boss; }, get hull() { return hull; }, get kills() { return kills; }, get clock() { return clock; } },
+      state: { p, foes, targets, zap(e, n) { if (e.s) hitBoss(e.s, n); else hitFoe(e, n); }, blocks, ringsA, get boss() { return boss; }, get hull() { return hull; }, get kills() { return kills; }, get clock() { return clock; } },
       update(dt, t) {
         const I = G.in; clock += dt; safe -= dt; mcool -= dt; lcool -= dt; while (pi < PLAN.length && PLAN[pi][0] <= clock) PLAN[pi++][1]();
         p.vx = damp(p.vx, I.x * 17, 6, dt); p.vy = damp(p.vy, I.y * 14, 6, dt); p.x = clamp(p.x + p.vx * dt, -12, 12); p.y = clamp(p.y + p.vy * dt, -8, 10);

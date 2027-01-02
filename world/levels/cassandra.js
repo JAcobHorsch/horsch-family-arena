@@ -65,7 +65,7 @@ export default {
         this.tt = (this.tt || 0) + dt; if (this.tt > 0.035) { this.tt = 0; trail[ti].position.copy(P).addScaledVector(V, -1.6); trail[ti].userData.k = 1; ti = (ti + 1) % 26; } for (const q of trail) { q.userData.k = Math.max(0, (q.userData.k || 0) - dt * 1.3); q.scale.setScalar(q.userData.k * (boost ? 1.5 : 0.8)); }
         let best = null, bd = 1e9;
         for (const q of ingr) { if (!q.on) continue; q.o.rotation.y = t * 1.4; q.ring.lookAt(G.camera.position); const d = q.o.position.distanceTo(P); if (d < bd) { bd = d; best = q; }
-          if (d < 5 + U.w * 0.3) {
+          if (d < 5 + U.w * 0.3 || q.grab) {
             q.on = false; G.scene.remove(q.ring); got++; giggle = Math.min(100, giggle + 9); Sfx.coin(); G.pop(q.name + '!', P.x, P.y + 2.5, P.z, 34, '#ffd24a'); G.burst(P.x, P.y, P.z, 16, [q.c, '#fff'], 10, 0.4, 3);
             q.o.position.set(rand(-4.5, 4.5), h, rand(-1, 1)); q.o.rotation.set(Math.PI / 2, 0, rand(0, 6)); q.o.scale.setScalar(1.35); sub.add(q.o); h += 0.36; q.fixed = true;
             if (got === N) { home = true; G.banner('Fly home to Mom!'); Sfx.buy(); }

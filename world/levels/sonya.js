@@ -55,14 +55,14 @@ export default {
     S.place(plats[0].x, 0, plats[0].z, Math.PI / 2);
     let check = plats[0], got = 0, falls = 0, t0 = 0, a = 0;
     return {
-      state: { S, plats, over, get got() { return got; } },
+      state: { S, plats, over, take(o, x, y, z) { o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', x, y + 2, z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }, get got() { return got; } },
       update(dt, t) {
         t0 += dt;
         for (const p of plats) {
           let yy = p.by + Math.sin(t * 1.2 + p.i) * 0.08, aa = p.a;
           if (p.kind === 'slide') aa += Math.sin(t * 0.9 + p.i) * 0.17;
           if (p.kind === 'lift') yy += Math.sin(t * 1.1 + p.i) * 0.7;
-          if (p.kind === 'sink' || p.kind === 'page') { p.sink = S.on === p ? p.sink + dt * (p.kind === 'page' ? 1.5 : 0.7) : Math.max(0, p.sink - dt * 2); yy -= p.sink; }
+          if (p.kind === 'sink' || p.kind === 'page') { p.sink = S.on === p || G.pals.some(q => q.on === p) ? p.sink + dt * (p.kind === 'page' ? 1.5 : 0.7) : Math.max(0, p.sink - dt * 2); yy -= p.sink; }
           shift(p, Math.sin(aa) * p.orb, yy, Math.cos(aa) * p.orb); p.mesh.position.set(p.x, p.y, p.z);
           if (p.kind === 'page') p.mesh.rotation.z = Math.sin(t * 2 + p.i) * 0.04;
         }
@@ -72,7 +72,7 @@ export default {
         if (S.on && S.on.check && S.on.i > check.i) { check = S.on; G.banner('Bookmarked'); Sfx.buy(); }
         for (const o of over) if (o.on) {
           o.m.position.set(o.p.x, o.p.by + o.up + Math.sin(t * 2 + o.p.i) * 0.15, o.p.z); o.m.rotation.y = t * 2;
-          if (Math.hypot(S.x - o.p.x, S.z - o.p.z) < 1.25 + U.w * 0.18 && Math.abs(S.y + 0.9 - o.m.position.y) < 1.5) { o.on = false; o.m.visible = false; got++; Sfx.coin(); G.pop('LATE FEE!', S.x, S.y + 2, S.z, 28, '#ffd24a'); G.burst(o.m.position.x, o.m.position.y, o.m.position.z, 14, ['#ffd24a', '#fff'], 4, 0.12); }
+          if (Math.hypot(S.x - o.p.x, S.z - o.p.z) < 1.25 + U.w * 0.18 && Math.abs(S.y + 0.9 - o.m.position.y) < 1.5) this.state.take(o, S.x, S.y, S.z);
         }
         for (const f of fly) { f.a += f.v * dt; const w = Math.sin(t * 7 + f.d) * 0.6; f.l.rotation.z = -w; f.r.rotation.z = w; f.m.position.set(Math.cos(f.a) * f.d, f.y + Math.sin(t + f.d) * 0.6, Math.sin(f.a) * f.d); f.m.rotation.y = -f.a + Math.PI; }
         if (S.y < check.by - 7) { falls++; S.place(check.x, check.y + 0.4, check.z, check.a + Math.PI / 2); G.banner('Shhh!'); Sfx.denied(); }

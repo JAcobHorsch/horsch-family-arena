@@ -60,7 +60,7 @@ export default {
         if (v > 0.01) { q4.setFromAxisAngle(v3.set(b.vz / v, 0, -b.vx / v), v * dt / b.r); b.q.premultiply(q4); }
         for (const q of items) {
           if (!q.on) { M.compose(v3.set(b.x, b.r + b.y, b.z), b.q, one); q.m.setMatrixAt(q.i, M2.multiplyMatrices(M, q.local)); q.m.instanceMatrix.needsUpdate = true; continue; }
-          const dx = b.x - q.x, dz = b.z - q.z, d = Math.hypot(dx, dz), reach = b.r + q.r * 0.75; if (d > reach) { if (q.sh > 0) { q.sh -= dt; q.m.set(q.i, q.x + Math.sin(t * 50) * 0.05, 0, q.z, 0, q.yaw, 0); } continue; }
+          const dx = b.x - q.x, dz = b.z - q.z, d = Math.hypot(dx, dz), reach = b.r + q.r * 0.75; if (d > reach && !(q.toss && b.r >= q.r * 1.02)) { if (q.sh > 0) { q.sh -= dt; q.m.set(q.i, q.x + Math.sin(t * 50) * 0.05, 0, q.z, 0, q.yaw, 0); } continue; }
           if (b.r >= q.r * 1.02) {
             q.on = false; n++; const k = KIND[q.k]; M.compose(v3.set(b.x, b.r + b.y, b.z), b.q, one).invert(); const pull = Math.max(0, d - b.r * 0.9) / (d || 1);
             M2.compose(v3.set(q.x + dx * pull, Math.max(0, b.r * 0.35 - q.r * 0.5), q.z + dz * pull), q4.setFromAxisAngle(Y, q.yaw), one); q.local = new THREE.Matrix4().multiplyMatrices(M, M2);

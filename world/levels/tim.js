@@ -41,8 +41,10 @@ export default {
     const aimD = new THREE.Vector3(), nz = new THREE.Vector3();
     let dmg = 0, saved = 0, lost = 0, next = 9, who = null, line = 0, tank = 100, flare = 16, time = 0, acc = 0, put = 0;
     const shoot = (sp, j) => { const d = drops[wi]; Object.assign(d, { x: nz.x, y: nz.y, z: nz.z, vx: aimD.x * sp + rand(-j, j), vy: aimD.y * sp + rand(-j, j), vz: aimD.z * sp + rand(-j, j), l: 1.7, p: j > 1 ? 1.6 : 1 }); wi = (wi + 1) % WN; };
+    function douse(w, n) { w.heat -= n; w.wet = 3; if (w.heat <= 0) { w.heat = 0; w.wet = 9; put++; Sfx.coin(); G.pop('Psssh!', w.x, w.y + 0.5, -12, 26, '#8fe0ff'); G.burst(w.x, w.y, -12.4, 12, ['#fff', '#c8d8e8'], 3, 0.3, -3); } }
+    const under = (x, z, r) => [T, ...G.pals].some(q => Math.hypot(q.x - x, q.z - z) < r);
     return {
-      state: { T, wins, get put() { return put; }, get who() { return who; }, get dmg() { return dmg; }, get saved() { return saved; }, get time() { return time; } },
+      state: { T, wins, douse, get put() { return put; }, get who() { return who; }, get dmg() { return dmg; }, get saved() { return saved; }, get time() { return time; } },
       update(dt, t) {
         const I = G.in; time += dt; T.update(dt, { noJump: true, speed: I.a ? 0.65 : 1 }); T.x = clamp(T.x, -28, 28); T.z = clamp(T.z, -11.5, 7.4);
         T.yaw = T.camYaw; const el = clamp(-T.pitch + 0.2, -0.35, 1.15);
@@ -52,7 +54,7 @@ export default {
         if (I.bHit) { if (tank >= 35) { tank -= 35 - U.s * 2.5; Sfx.special(); G.shake(0.35); for (let i = 0; i < 90; i++) shoot(24, 3.4); T.vx -= aimD.x * 7; T.vz -= aimD.z * 7; } else Sfx.denied(); } tank = Math.min(100, tank + dt * 6); G.dim('b', tank < 35);
         for (let i = 0; i < WN; i++) {
           const d = drops[i]; if (d.l <= 0) continue; d.l -= dt; d.vy -= 11 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; let hit = d.y < 0.05;
-          if (d.z < -12.8) { hit = true; for (const w of wins) if (Math.abs(d.x - w.x) < 1.35 && Math.abs(d.y - w.y) < 1.45) { if (w.heat > 0) { w.heat -= 0.021 * d.p * (1 + U.w * 0.1); w.wet = 3; if (w.heat <= 0) { w.heat = 0; w.wet = 9; put++; Sfx.coin(); G.pop('Psssh!', w.x, w.y + 0.5, -12, 26, '#8fe0ff'); G.burst(w.x, w.y, -12.4, 12, ['#fff', '#c8d8e8'], 3, 0.3, -3); } } else w.wet = Math.max(w.wet, 5); } }
+          if (d.z < -12.8) { hit = true; for (const w of wins) if (Math.abs(d.x - w.x) < 1.35 && Math.abs(d.y - w.y) < 1.45) { if (w.heat > 0) douse(w, 0.021 * d.p * (1 + U.w * 0.1)); else w.wet = Math.max(w.wet, 5); } }
           if (hit || d.l <= 0) { d.l = 0; water.hide(i); if (Math.random() < 0.25) G.burst(d.x, Math.max(0.05, d.y), d.z + 0.1, 1, ['#8fe0ff', '#fff'], 2, 0.08); } else water.set(i, d.x, d.y, d.z, Math.atan2(-d.vy, Math.hypot(d.vx, d.vz)), Math.atan2(d.vx, d.vz), 0, 1, 1, 2.6);
         }
         let burning = 0, hot = [];
@@ -67,8 +69,8 @@ export default {
         // somebody is always stuck at a window
         next -= dt; if (!who && next <= 0 && saved + lost < 6) { const c = hot.filter(w => w.f >= 1), w = c[Math.floor(rand(0, c.length))] || wins[Math.floor(rand(0, wins.length))], p = G.person(CREW[saved + lost]); who = { p, x: w.x, y: w.y - 0.9, z: -12.2, t: 0, st: 'call', vy: 0 }; G.banner('Someone needs a catch!'); Sfx.screech(); }
         ring.visible = !!who && who.st !== 'run'; if (who) {
-          who.t += dt; if (who.st === 'call') { ring.position.set(who.x, 0.16, -7.5); ring.scale.setScalar(1 + Math.sin(t * 6) * 0.1); if (Math.floor(who.t) !== Math.floor(who.t - dt) && Math.floor(who.t) % 3 === 0) G.pop('Help!', who.x, who.y + 2, who.z, 30); who.p.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: -2.7 + Math.sin(t * 12) * 0.3, al: -2.7 - Math.sin(t * 12) * 0.3 } }); const close = Math.hypot(T.x - who.x, T.z + 7.5) < 1.5; if (close || who.t > 20) { who.st = 'jump'; who.vy = 4; who.t = 0; who.T = (4 + Math.sqrt(16 + 2 * 12 * (who.y - 1.2))) / 12; } }
-          else if (who.st === 'jump') { who.vy -= 12 * dt; who.y += who.vy * dt; who.z += 4.7 / who.T * dt; who.p.root.rotation.x += dt * 5; who.p.pose(dt, t, { speed: 0, air: true, vy: 1, spikeT: -1, set: { ar: -2.9, al: -2.9 } }); if (who.y < 1.2) { const ok = Math.hypot(T.x - who.x, T.z - who.z) < 2; if (ok) { saved++; dmg = Math.max(0, dmg - 6); tank = 100; Sfx.victory(); G.pop('GOT YOU!', who.x, 3, who.z, 42, '#4ae86a'); } else { lost++; dmg += 8; Sfx.hurt(); G.pop('Ouch! (they are fine)', who.x, 2, who.z, 28); } who.st = 'run'; who.y = 0; who.p.root.rotation.x = 0; who.t = 0; } }
+          who.t += dt; if (who.st === 'call') { ring.position.set(who.x, 0.16, -7.5); ring.scale.setScalar(1 + Math.sin(t * 6) * 0.1); if (Math.floor(who.t) !== Math.floor(who.t - dt) && Math.floor(who.t) % 3 === 0) G.pop('Help!', who.x, who.y + 2, who.z, 30); who.p.pose(dt, t, { speed: 0, spikeT: -1, set: { ar: -2.7 + Math.sin(t * 12) * 0.3, al: -2.7 - Math.sin(t * 12) * 0.3 } }); const close = under(who.x, -7.5, 1.5); if (close || who.t > 20) { who.st = 'jump'; who.vy = 4; who.t = 0; who.T = (4 + Math.sqrt(16 + 2 * 12 * (who.y - 1.2))) / 12; } }
+          else if (who.st === 'jump') { who.vy -= 12 * dt; who.y += who.vy * dt; who.z += 4.7 / who.T * dt; who.p.root.rotation.x += dt * 5; who.p.pose(dt, t, { speed: 0, air: true, vy: 1, spikeT: -1, set: { ar: -2.9, al: -2.9 } }); if (who.y < 1.2) { const ok = under(who.x, who.z, 2); if (ok) { saved++; dmg = Math.max(0, dmg - 6); tank = 100; Sfx.victory(); G.pop('GOT YOU!', who.x, 3, who.z, 42, '#4ae86a'); } else { lost++; dmg += 8; Sfx.hurt(); G.pop('Ouch! (they are fine)', who.x, 2, who.z, 28); } who.st = 'run'; who.y = 0; who.p.root.rotation.x = 0; who.t = 0; } }
           else { who.z += dt * 7; who.p.root.rotation.y = 0; who.p.pose(dt, t, { speed: 6, spikeT: -1 }); if (who.t > 2.4) { G.scene.remove(who.p.root); who = null; next = rand(3, 6); } }
           if (who) who.p.root.position.set(who.x, who.y, who.z);
         }

@@ -12,21 +12,30 @@ const best = read(KEY) || {};
 const bank = read(BANK) || { stars: Object.values(best).reduce((a, b) => a + (b | 0), 0), up: {}, found: [] };
 bank.up = bank.up || {}; bank.found = bank.found || [];
 
+// While a level is being built with other phones, levels and looks come from the host's save.
+let lent = null;
+const own = key => Math.max(0, Math.min(3, best[key] | 0));
+
 export const Save = {
-  best: key => Math.max(0, Math.min(3, best[key] | 0)),
+  borrow(s) { lent = s; },
+  lend: () => JSON.parse(JSON.stringify({ best, up: bank.up })),
+  best: key => (lent ? Math.max(0, Math.min(3, (lent.best || {})[key] | 0)) : own(key)),
   get bank() { return bank.stars; },
   get who() { return bank.who || 'jacob'; },
   set who(id) { bank.who = id; write(BANK, bank); },
   // Finishing a level pays its stars every time; each new best star pays two more.
   finish(key, n) {
-    const fresh = Math.max(0, n - Save.best(key)), pay = n + fresh * 2;
+    const fresh = Math.max(0, n - own(key)), pay = n + fresh * 2;
     if (fresh) { best[key] = n; write(KEY, best); }
     Save.give(pay); return pay;
   },
   give(n) { bank.stars += n; write(BANK, bank); },
+  // the furthest anybody has made it in the Coliseum
+  get wave() { return bank.wave | 0; },
+  reached(n) { if (n > (bank.wave | 0)) { bank.wave = n; write(BANK, bank); return true; } return false; },
   found: i => bank.found.includes(i),
   find(i) { if (Save.found(i)) return; bank.found.push(i); Save.give(1); },
-  tiers: id => ({ weapon: 0, armor: 0, ranged: 0, ability: 0, form: false, ...bank.up[id] }),
+  tiers: id => ({ weapon: 0, armor: 0, ranged: 0, ability: 0, form: false, ...((lent ? lent.up || {} : bank.up)[id]) }),
   maxed: id => TRACKS.every(t => Save.tiers(id)[t] >= MAX),
   cost: (id, t) => (t === 'form' ? FORM_COST : COSTS[Save.tiers(id)[t]]),
   buy(id, t) {

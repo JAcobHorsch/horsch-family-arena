@@ -141,7 +141,7 @@ export class Plumber extends Walker {
     if (this.swing) {
       const S = SWINGS[this.swing]; this.swingT += dt / S.dur;
       if (!this.done && this.swingT > 0.34) {
-        this.done = true; const heavy = this.swing === 3; let n = 0;
+        this.done = true; const heavy = this.swing === 3; let n = 0; if (this.onSwing) this.onSwing(heavy);
         for (const e of [...this.foes]) {
           if (e.dead) continue;
           const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz) || 1, off = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
@@ -161,9 +161,10 @@ export class Plumber extends Walker {
     this.p.root.visible = this.safe <= 0 || Math.sin(G.time * 42) > -0.3;
   }
   draw(dt, o) { if (this.keep) this.keep(this, this.r); super.draw(dt, o); if (this.camFix) this.camFix(dt); }
-  throwBall() {
-    const m = makeVolleyball(), s = Math.sin(this.yaw), c = Math.cos(this.yaw), b = { m, x: this.x + s * 0.5, y: this.y + 2, z: this.z + c * 0.5, vx: s * 19, vy: 1, vz: c * 19, life: 2.4, left: 5, hit: new Set() };
-    G.scene.add(m); this.aimBall(b, this.aim && !this.aim.dead ? this.aim : null, 19); this.balls.push(b); Sfx.special();
+  // from: a friend on another phone can throw one too
+  throwBall(from = this) {
+    const m = makeVolleyball(), s = Math.sin(from.yaw), c = Math.cos(from.yaw), b = { m, x: from.x + s * 0.5, y: from.y + 2, z: from.z + c * 0.5, vx: s * 19, vy: 1, vz: c * 19, life: 2.4, left: 5, hit: new Set() };
+    G.scene.add(m); this.aimBall(b, from.aim && !from.aim.dead ? from.aim : null, 19); this.balls.push(b); Sfx.special();
   }
   aimBall(b, t, v) { if (!t) return false; const T = Math.max(0.14, Math.hypot(t.x - b.x, t.z - b.z) / v); b.vx = (t.x - b.x) / T; b.vz = (t.z - b.z) / T; b.vy = ((t.y || 0) + (t.tall || 1.4) * 0.5 - b.y) / T + 6 * T; return true; }
   stepBalls(dt) {
@@ -223,6 +224,9 @@ const ART = {
 };
 ART.mini = ART.clog;
 const made = {};
+// Monsters go for whoever is closest, and friends bring out tougher ones.
+const crowd = P => [P, ...G.pals];
+const mark = (P, e) => { let b = P, bd = P.hp > 0 && !P.away ? Math.hypot(P.x - e.x, P.z - e.z) : 1e9; for (const q of G.pals) if (!q.away) { const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; b = q; } } return b; };
 const part = k => { const m = new THREE.Mesh(made[k] || (made[k] = ART[k]().geometry()), k === 'golem' || k === 'arm' ? matFacet : matWorld); m.castShadow = m.receiveShadow = true; return m; };
 const KIND = {
   clog: { hp: 62, size: 1, r: 0.72, tall: 1.3, speed: 3.3, dmg: 13, wind: 0.5 },
@@ -231,7 +235,7 @@ const KIND = {
   spit: { hp: 56, size: 1, r: 0.6, tall: 1.9, speed: 2.2, dmg: 12, wind: 0.7 },
   golem: { hp: 330, size: 1, r: 1.15, tall: 3.1, speed: 2.6, dmg: 24, wind: 0.85 },
 };
-// Other levels can bring their own monsters: addMonster('ant', { hp, size, r, tall, speed, dmg, wind }, () => Mold)
+// Other levels can bring their own monsters: addMonster('ant', { hp, size, r, tall, speed, dmg, wind, like: 'rat' }, () => Mold)
 export function addMonster(kind, stats, art) { KIND[kind] = stats; ART[kind] = art; }
 
 // Runs every monster in a level. P is the Plumber; keep(body, r) holds them inside the map.
@@ -239,14 +243,14 @@ export class Crew {
   constructor(P, keep) { this.P = P; this.keep = keep; this.list = []; this.globs = []; this.rings = []; this.beaten = 0; }
   get left() { return this.list.length; }
   spawn(kind, x, z, o = {}) {
-    const K = KIND[kind], g = new THREE.Group(), sq = new THREE.Group(), crew = this; g.add(sq); sq.add(part(kind)); G.scene.add(g);
-    const e = { kind, K, g, sq, x, z, y: o.y || 0, vx: 0, vy: o.vy || 0, vz: 0, r: K.r, tall: K.tall, hp: K.hp, yaw: rand(0, TAU), st: 'rise', t: 0, cool: rand(0.3, 1.2), hit: 0, ph: rand(0, 6), strafe: pick([-1, 1]), ...o };
+    const K = KIND[kind], like = K.like || kind, g = new THREE.Group(), sq = new THREE.Group(), crew = this; g.add(sq); sq.add(part(kind)); G.scene.add(g);
+    const e = { kind, like, K, g, sq, x, z, y: o.y || 0, vx: 0, vy: o.vy || 0, vz: 0, r: K.r, tall: K.tall, hp: K.hp * (1 + G.pals.length * 0.4), yaw: rand(0, TAU), st: 'rise', t: 0, cool: rand(0.3, 1.2), hit: 0, ph: rand(0, 6), strafe: pick([-1, 1]), ...o };
     if (kind === 'golem') e.arms = [-1, 1].map(s => { const a = new THREE.Group(); a.add(part('arm')); a.position.set(s * 1.3, 2.3, 0); sq.add(a); return a; });
     e.hurt = (dmg, fx, fz, heavy, kb) => crew.hurt(e, dmg, fx, fz, heavy, kb);
     this.list.push(e); this.P.foes.push(e); G.burst(x, 0.4, z, 12, SLIME, 4, 0.16); return e;
   }
   hurt(e, dmg, fx, fz, heavy, kb) {
-    e.hp -= dmg; e.hit = heavy ? 0.4 : 0.2; const big = e.kind === 'golem', k = big ? 0.25 : 1; e.vx = fx * kb * k; e.vz = fz * kb * k; if (heavy && !big) e.vy = 5;
+    e.hp -= dmg; e.hit = heavy ? 0.4 : 0.2; const big = e.like === 'golem', k = big ? 0.25 : 1; e.vx = fx * kb * k; e.vz = fz * kb * k; if (heavy && !big) e.vy = 5;
     if (heavy || (!big && e.st !== 'wind')) { if (!big) { e.st = 'chase'; e.t = 0; } e.cool = Math.max(e.cool, 0.35); }
     G.burst(e.x - fx * 0.3, e.y + e.tall * 0.6, e.z - fz * 0.3, heavy ? 12 : 7, big ? ['#e8a050', '#fff'] : SLIME, heavy ? 6 : 4, 0.14);
     G.pop(word(heavy), e.x + rand(-0.3, 0.3), e.y + e.tall + 0.4, e.z, heavy ? 36 : 24, heavy ? '#ffd24a' : '#ffffff');
@@ -266,51 +270,50 @@ export class Crew {
   }
   ring(x, z, max, dmg, speed = 9) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 6, 44).rotateX(HALF), new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true })); G.scene.add(m); this.rings.push({ m, x, z, R: 0.6, max, dmg, speed }); }
   update(dt) {
-    const P = this.P;
     for (const e of [...this.list]) {
-      const K = e.K, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1, gap = d - e.r - P.r, ok = P.hp > 0 && !P.away && d < (e.range || 30); e.t += dt; e.hit -= dt; e.cool -= dt;
+      const P = mark(this.P, e), K = e.K, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1, gap = d - e.r - P.r, ok = P.hp > 0 && !P.away && d < (e.range || 30); e.t += dt; e.hit -= dt; e.cool -= dt;
       let gx = 0, gz = 0, sp = 0;
       if (e.st === 'rise') { if (e.t > 0.55) { e.st = 'chase'; e.t = 0; } }
       else if (e.st === 'chase' && ok) {
         gx = dx / d; gz = dz / d;
-        if (e.kind === 'spit') {
+        if (e.like === 'spit') {
           if (d < 5) { sp = -K.speed; } else if (d > 11) sp = K.speed; else { const q = gx; gx = gz * e.strafe; gz = -q * e.strafe; sp = 1.2; }
           if (e.cool <= 0 && d < 16) { e.st = 'wind'; e.t = 0; Sfx.creak(); }
-        } else if (gap < (e.kind === 'golem' ? 1.3 : e.kind === 'rat' ? 1.5 : 0.7) && e.cool <= 0) { e.st = 'wind'; e.t = 0; Sfx.creak(); }
-        else sp = gap > 0.35 ? K.speed * (e.kind === 'rat' ? 1 + Math.min(0.3, this.list.length * 0.04) : 1) : 0;
+        } else if (gap < (e.like === 'golem' ? 1.3 : e.like === 'rat' ? 1.5 : 0.7) && e.cool <= 0) { e.st = 'wind'; e.t = 0; Sfx.creak(); }
+        else sp = gap > 0.35 ? K.speed * (e.like === 'rat' ? 1 + Math.min(0.3, this.list.length * 0.04) : 1) : 0;
       } else if (e.st === 'wind') {
         gx = dx / d; gz = dz / d;
         if (e.t > K.wind) {
           e.st = 'strike'; e.t = 0; e.done = false;
-          if (e.kind === 'spit') { this.glob(e.x + gx * 0.8, 1.4, e.z + gz * 0.8, P.x + P.vx * 0.45, P.z + P.vz * 0.45, 1, { dmg: K.dmg }); Sfx.special(); e.done = true; }
-          else if (e.kind !== 'golem') { const v = e.kind === 'rat' ? 10 : 7; e.vx = gx * v; e.vz = gz * v; e.vy = e.kind === 'rat' ? 4 : 3; }
+          if (e.like === 'spit') { this.glob(e.x + gx * 0.8, 1.4, e.z + gz * 0.8, P.x + P.vx * 0.45, P.z + P.vz * 0.45, 1, { dmg: K.dmg }); Sfx.special(); e.done = true; }
+          else if (e.like !== 'golem') { const v = e.like === 'rat' ? 10 : 7; e.vx = gx * v; e.vz = gz * v; e.vy = e.like === 'rat' ? 4 : 3; }
         }
       } else if (e.st === 'strike') {
-        if (e.kind === 'golem' && !e.done && e.t > 0.12) { e.done = true; const hx = e.x + Math.sin(e.yaw) * 1.6, hz = e.z + Math.cos(e.yaw) * 1.6; G.shake(0.5); Sfx.stomp(); G.burst(hx, 0.2, hz, 18, ['#c9ccd8', '#b06a32'], 6, 0.2); this.ring(hx, hz, 8, 16, 8); if (Math.hypot(P.x - hx, P.z - hz) < 1.9 && P.y < 1.5) P.take(K.dmg, dx / d, dz / d); }
+        if (e.like === 'golem' && !e.done && e.t > 0.12) { e.done = true; const hx = e.x + Math.sin(e.yaw) * 1.6, hz = e.z + Math.cos(e.yaw) * 1.6; G.shake(0.5); Sfx.stomp(); G.burst(hx, 0.2, hz, 18, ['#c9ccd8', '#b06a32'], 6, 0.2); this.ring(hx, hz, 8, 16, 8); if (Math.hypot(P.x - hx, P.z - hz) < 1.9 && P.y < 1.5) P.take(K.dmg, dx / d, dz / d); }
         else if (!e.done && gap < 0.3 && P.y < e.y + e.tall) { e.done = true; P.take(K.dmg, dx / d, dz / d); }
-        if (e.t > (e.kind === 'golem' ? 0.9 : 0.42)) { e.st = 'chase'; e.t = 0; e.cool = e.kind === 'spit' ? rand(1.4, 2.6) : rand(0.7, 1.5); }
+        if (e.t > (e.like === 'golem' ? 0.9 : 0.42)) { e.st = 'chase'; e.t = 0; e.cool = e.like === 'spit' ? rand(1.4, 2.6) : rand(0.7, 1.5); }
       }
       for (const q of this.list) if (q !== e) { const ox = e.x - q.x, oz = e.z - q.z, od = Math.hypot(ox, oz), R = e.r + q.r + 0.1; if (od < R && od > 0.01) { e.x += ox / od * (R - od) * 0.3; e.z += oz / od * (R - od) * 0.3; } }
       const f = 1 - Math.exp(-dt * (e.hit > 0 || e.st === 'strike' ? 3.5 : 8)), s2 = e.hit > 0 ? 0 : sp; e.vx += (gx * s2 - e.vx) * f; e.vz += (gz * s2 - e.vz) * f;
-      e.x += e.vx * dt; e.z += e.vz * dt; e.vy -= 24 * dt; e.y = Math.max(0, e.y + e.vy * dt); if (!e.y) e.vy = Math.max(0, e.vy); if (this.keep) this.keep(e, e.r);
-      if ((gx || gz) && e.hit <= 0) e.yaw += wrap(Math.atan2(e.kind === 'spit' ? dx : gx, e.kind === 'spit' ? dz : gz) - e.yaw) * (1 - Math.exp(-dt * 9));
+      e.x += e.vx * dt; e.z += e.vz * dt; e.vy -= 24 * dt; e.y = Math.max(e.base || 0, e.y + e.vy * dt); if (e.y <= (e.base || 0)) e.vy = Math.max(0, e.vy); if (this.keep) this.keep(e, e.r);
+      if ((gx || gz) && e.hit <= 0) e.yaw += wrap(Math.atan2(e.like === 'spit' ? dx : gx, e.like === 'spit' ? dz : gz) - e.yaw) * (1 - Math.exp(-dt * 9));
       // all squash, no skeleton
-      const v = Math.hypot(e.vx, e.vz); e.ph += dt * (3 + v * (e.kind === 'rat' ? 4 : 2.2)); let q = 1 + Math.sin(e.ph * 2) * (0.03 + Math.min(0.1, v * 0.02)), lean = 0;
-      if (e.st === 'wind') { q = e.kind === 'rat' ? 0.7 : 1.2; lean = -0.3; } if (e.st === 'strike') { q = 0.85; lean = e.kind === 'golem' ? 0.2 : 0.35; } if (e.hit > 0) { q = 0.68; lean = -0.25; } if (e.kind === 'golem') { q = 1 + (q - 1) * 0.25; }
+      const v = Math.hypot(e.vx, e.vz); e.ph += dt * (3 + v * (e.like === 'rat' ? 4 : 2.2)); let q = 1 + Math.sin(e.ph * 2) * (0.03 + Math.min(0.1, v * 0.02)), lean = 0;
+      if (e.st === 'wind') { q = e.like === 'rat' ? 0.7 : 1.2; lean = -0.3; } if (e.st === 'strike') { q = 0.85; lean = e.like === 'golem' ? 0.2 : 0.35; } if (e.hit > 0) { q = 0.68; lean = -0.25; } if (e.like === 'golem') { q = 1 + (q - 1) * 0.25; }
       const s = K.size * (e.st === 'rise' ? clamp(e.t / 0.45, 0.05, 1) : 1); e.sq.scale.y = damp(e.sq.scale.y, s * q, 16, dt); e.sq.scale.x = e.sq.scale.z = s * (2 - Math.min(1.4, e.sq.scale.y / s)) ** 0.6; e.sq.rotation.x = damp(e.sq.rotation.x, lean, 14, dt); e.sq.rotation.z = Math.sin(e.ph) * 0.06 * Math.min(1, v);
       if (e.arms) { const a = e.st === 'wind' ? -2.9 : e.st === 'strike' ? -0.9 : 0; e.arms.forEach((o, i) => { o.rotation.x = damp(o.rotation.x, a || Math.sin(e.ph + i * Math.PI) * 0.45, e.st === 'strike' ? 30 : 9, dt); }); }
-      e.g.position.set(e.x, e.y + (e.kind === 'golem' ? 0 : Math.abs(Math.sin(e.ph)) * 0.1 * Math.min(1, v)), e.z); e.g.rotation.y = e.yaw;
+      e.g.position.set(e.x, e.y + (e.like === 'golem' ? 0 : Math.abs(Math.sin(e.ph)) * 0.1 * Math.min(1, v)), e.z); e.g.rotation.y = e.yaw;
     }
     for (let i = this.globs.length - 1; i >= 0; i--) {
       const q = this.globs[i]; q.t += dt; q.vy -= 18 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.m.position.set(q.x, q.y, q.z); q.m.rotation.x += dt * 9; q.s.scale.setScalar(q.rad * (1.5 - 0.5 * Math.min(1, q.t / q.T)));
       if (q.t < q.T) continue;
       G.scene.remove(q.m); G.scene.remove(q.s); this.globs.splice(i, 1); G.burst(q.x, 0.2, q.z, 14, ['#e8c84a', '#a88a2a', '#fff2a8'], 5, 0.18); Sfx.hit();
-      const d = Math.hypot(P.x - q.x, P.z - q.z); if (!P.away && d < q.rad + 0.2 && P.y < 1.2) P.take(q.dmg, (P.x - q.x) / (d || 1), (P.z - q.z) / (d || 1));
+      for (const P of crowd(this.P)) { const d = Math.hypot(P.x - q.x, P.z - q.z); if (!P.away && d < q.rad + 0.2 && P.y < 1.2) P.take(q.dmg, (P.x - q.x) / (d || 1), (P.z - q.z) / (d || 1)); }
       if (q.spawn) this.spawn(q.spawn, q.x, q.z);
     }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const q = this.rings[i]; q.R += q.speed * dt; q.m.position.set(q.x, 0.18, q.z); q.m.scale.set(q.R, 1, q.R); q.m.material.opacity = clamp((q.max - q.R) / q.max * 2, 0, 1);
-      const d = Math.hypot(P.x - q.x, P.z - q.z); if (!P.away && Math.abs(d - q.R) < 0.5 && P.y < 0.45) P.take(q.dmg, (P.x - q.x) / (d || 1), (P.z - q.z) / (d || 1));
+      for (const P of crowd(this.P)) { const d = Math.hypot(P.x - q.x, P.z - q.z); if (!P.away && Math.abs(d - q.R) < 0.5 && P.y < 0.45) P.take(q.dmg, (P.x - q.x) / (d || 1), (P.z - q.z) / (d || 1)); }
       if (q.R > q.max) { G.scene.remove(q.m); this.rings.splice(i, 1); }
     }
   }

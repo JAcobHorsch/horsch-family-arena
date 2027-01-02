@@ -90,7 +90,7 @@ export default {
       const pay = 150 + Math.max(0, Math.round((75 - c.t) * 2)); money += pay; level = Math.max(0.03, level - 0.34); G.banner(`+$${pay}`); G.pop(`It was ${c.D.item}!`, c.x, 4.5, c.z, 26, '#fff', 2.6, 0.5); G.music('suburb-day'); next = 2.6;
     }; P.foes.push(c); c.st = 3; G.banner('Plunge it!'); };
     return {
-      state: { T, P, crew, calls, get at() { return at; }, get foot() { return foot; }, get level() { return level; }, get money() { return money; } },
+      state: { T, P, road: { ground, keep: keepTruck, solids, foot: (b, r) => { pushOut(b, r, solids); bounds(b, r); } }, crew, calls, get at() { return at; }, get foot() { return foot; }, get level() { return level; }, get money() { return money; } },
       update(dt, t) {
         const I = G.in, c = call(); clock += dt;
         if (next > 0 && !foot && (next -= dt) <= 0) dispatch();

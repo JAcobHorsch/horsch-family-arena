@@ -62,7 +62,7 @@ export default {
         V.copy(s.mesh.position); V.y += size(s) * (s.h > 4 ? 0 : 0.5); const d = V.distanceTo(G.camera.position); V2.copy(V).project(G.camera);
         if (V2.z > 1 || Math.abs(V2.x) > 0.95 || Math.abs(V2.y) > 0.95 || s.hide) continue;
         const frame = size(s) / (d * Math.tan(G.camera.fov * Math.PI / 360) * 2), c = 1 - Math.min(1, Math.hypot(V2.x * 0.8, V2.y)), fill = clamp(frame / 0.42, 0, 1);
-        const pts = Math.round((c * 400 + fill * 400 + (s.act ? 200 : 0)) * (1 + U.s * 0.06) / 10) * 10;
+        const pts = Math.round((c * 400 + fill * 400 + (s.act || s.wow > 0 ? 200 : 0)) * (1 + U.s * 0.06) / 10) * 10;
         if (pts > bp && frame > 0.05) { bp = pts; best = s; }
       }
       G.after(cv => {
@@ -88,7 +88,7 @@ export default {
         G.camera.position.set(p.x, 2.1 + Math.sin(t * 7) * 0.025, p.z);
         V.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(G.camera.position); G.camera.lookAt(V);
         hood.position.copy(G.camera.position); hood.rotation.y = face0 + Math.PI; hood.visible = z > 0.8; G.focus.copy(p);
-        for (const s of subs) s.update(dt, t);
+        for (const s of subs) { s.update(dt, t); s.wow = Math.max(0, (s.wow || 0) - dt); }
         if (I.aHit) { G.camera.updateMatrixWorld(); snap(); }
         const n = subs.filter(s => s.score).length, pts = subs.reduce((a, s) => a + s.score, 0);
         G.stat(`${n} of 8 found\n${pts} points\n${film} shots left`); G.bar(1 - u, 'Ride left', '#ffd24a');

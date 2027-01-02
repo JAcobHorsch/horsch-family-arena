@@ -84,6 +84,10 @@ saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 - **Party night** (`party.js`): 2 to 8 players pass one device around for 60-second turns. Upgrades are switched off so turns are fair.
 - **Co-op Fire Run** (`station.js`, `levels/coop.js`, `net.js`): up to four phones. The fire station shows a QR code (`/world/?join=CODE`); two players share a truck and a third or fourth brings a second one. Also playable on one device with two controllers, a shared keyboard, or both halves of a touchscreen.
   - Phones find each other through PeerJS's free public server, then talk directly over WebRTC. Only the chosen character and game moves are sent. Each driver's phone moves its own truck, each hose player's phone aims, and the host phone runs the fires.
+- **Together** (`together.js`, `mirror.js`, `help.js`): from the same station, up to four phones roam Horschville or play any level, the reunion or the Coliseum. The host plays the level's own character; friends play whoever they like.
+  - The level runs only on the host's phone. Everyone builds the same scene from the same random seed, and `mirror.js` streams what changed. `help.js` says what friends can do in each level: fight on foot, drive a truck, or fly along and zap things.
+  - A level must use `Math.random` (never the clock) while building, and keep the order of `scene.add` the same, or the phones won't match. `levels/house-team.js` is Todd's House for groups; playing it alone still uses `house.html`.
+- **Coliseum** (`levels/coliseum.js`): endless waves, a champion every fifth, alone or together. Waves 5, 10 and 15 earn stars, and the best wave is saved.
 - **The Family Reunion** (`levels/reunion.js`): unlocks at 20 level stars.
 
 Each level shows its touch or keyboard controls before it starts. Controllers work everywhere except Todd's House.

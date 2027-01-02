@@ -47,7 +47,7 @@ export default {
     G.add(w, matWorld); G.add(arches, matWorld, false);
     const gm = new Mold(); for (let i = -4; i < 5; i++) gm.rod(i * 0.95, 3, 0, 0.16, 0.16, 6, '#e8742a'); gm.box(0, 1.4, 0, 8.4, 0.35, 0.3, '#b85a1c').box(0, 4.6, 0, 8.4, 0.35, 0.3, '#b85a1c').add(new THREE.TorusGeometry(0.9, 0.16, 6, 18), '#e8322a', 0, 3, 0.3); const gate = G.add(gm); gate.position.set(0, 0, 56.3);
 
-    const P = new Plumber({ dist: 7.4, pitch: 0.42 }); P.solids.push({ x: 0, y: 0, z: 46, w: 200, d: 200, h: 1 }, ...solids); P.place(0, 0, 8.2, 0);
+    const P = new Plumber({ dist: 7.4, pitch: 0.42, clip: true }); P.solids.push({ x: 0, y: 0, z: 46, w: 200, d: 200, h: 1 }, ...solids); P.place(0, 0, 8.2, 0);
     const hold = (b, r) => {
       if (inside(b.x, b.z, r)) { b.ox = b.x; b.oz = b.z; return; }
       if (b.ox === undefined) { b.ox = b.x; b.oz = b.z; return; }
@@ -78,8 +78,9 @@ export default {
       if (done === 5) { ended = true; G.later(2.2, () => G.win(1 + (got >= 10 ? 1 : 0) + (P.ko === 0 ? 1 : 0), `Five drains running, ${crew.beaten} sewer monsters plunged, ${got} of 15 gold wrenches${P.ko ? ` and ${P.ko} knockout${P.ko > 1 ? 's' : ''}` : ' and never knocked out'}. But something enormous is still gurgling.`)); }
     }
     P.onKo = () => { G.banner('Shake it off!'); P.hp = P.max; P.safe = 3; const a = now ? now.a : AREAS[0]; P.place(a.x - Math.sign(a.x) * (a.w / 2 - 2), 0, a.x ? a.z : a.z - a.d / 2 + 2, a.x ? Math.sign(a.x) * Math.PI / 2 : 0); P.ox = undefined; };
+    function grab(i) { const g = GOLD[i]; g.on = false; got++; WI.hide(i); Sfx.coin(); G.burst(g.x, g.y, g.z, 10, ['#ffd24a', '#fff2c0'], 4, 0.12); G.pop(`${got} of 15`, g.x, g.y + 0.8, g.z, 24, '#ffd24a'); }
     return {
-      state: { P, crew, jobs, GOLD, get open() { return open; }, get done() { return done; }, get got() { return got; } },
+      state: { P, crew, jobs, GOLD, grab, set open(v) { open = v; }, get open() { return open; }, get done() { return done; }, get got() { return got; } },
       update(dt, t) {
         clock += dt; P.update(dt); crew.update(dt);
         if (P.y < 0.08 && goo.some(q => Math.abs(P.x - q.x) < q.w / 2 && Math.abs(P.z - q.z) < q.d / 2)) { G.burst(P.x, 0.2, P.z, 14, SLIME, 6, 0.2); P.vy = 9.5; P.on = null; P.hop = false; if (P.safe <= 0) { P.hp -= 10; P.safe = 0.5; P.calm = 0; Sfx.hurt(); G.pop('Ew!', P.x, 2.4, P.z, 30, '#b8f07a'); if (P.hp <= 0) { P.ko++; P.onKo(); } } }
@@ -90,7 +91,7 @@ export default {
           if (o.st === 3) { o.fall.rotation.y = t * 3; if (Math.random() < 0.5) G.burst(o.x, 0.2, o.z, 1, ['#9fe0ff', '#fff'], 4, 0.25); }
         }
         if (open && gate.position.y < 6.2) gate.position.y += dt * 3;
-        GOLD.forEach((g, i) => { if (!g.on) return; if (Math.hypot(P.x - g.x, P.z - g.z) < 1.1 && g.y > P.y - 0.6 && g.y < P.y + 2.4) { g.on = false; got++; WI.hide(i); Sfx.coin(); G.burst(g.x, g.y, g.z, 10, ['#ffd24a', '#fff2c0'], 4, 0.12); G.pop(`${got} of 15`, g.x, g.y + 0.8, g.z, 24, '#ffd24a'); } else WI.set(i, g.x, g.y + Math.sin(t * 2.5 + i) * 0.1, g.z, 0, t * 2.4 + i, 0, 1.3); });
+        GOLD.forEach((g, i) => { if (!g.on) return; if (Math.hypot(P.x - g.x, P.z - g.z) < 1.1 && g.y > P.y - 0.6 && g.y < P.y + 2.4) grab(i); else WI.set(i, g.x, g.y + Math.sin(t * 2.5 + i) * 0.1, g.z, 0, t * 2.4 + i, 0, 1.3); });
         // point at what matters next
         const todo = now || jobs.filter(o => o.st < 3 && (o !== jobs[4] || open)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; beacon.visible = guide.visible = !!todo && !ended;
         if (todo) { beacon.position.set(todo.x, 3.9 + Math.sin(t * 4) * 0.15, todo.z); beacon.rotation.y = t * 2; const f = crew.left ? P.near(99) : null; let gx = f ? f.x : todo.x, gz = f ? f.z : todo.z; if (!f && Math.abs(todo.x) > 20 && Math.abs(P.x) < 14 && Math.abs(P.z - 44) > 4) { gx = 0; gz = 44; } else if (!f && todo.z > 90 && P.z < 54 && Math.abs(P.x) > 3) { gx = Math.abs(P.x) > 14 ? Math.sign(P.x) * 10 : 0; gz = Math.abs(P.x) > 14 ? 44 : 52; } guide.position.set(P.x, P.y + 2.7, P.z); guide.rotation.y = Math.atan2(gx - P.x, gz - P.z); guide.visible = Math.hypot(gx - P.x, gz - P.z) > 5; }

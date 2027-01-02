@@ -1,14 +1,15 @@
 // Horschville: everybody's house on one map. Used for the drivable town and for the co-op fire run.
 import * as THREE from 'three';
 import { Mold, Person, bake, matWorld, matFacet } from './art.js';
-import { G, Walker, $, clamp, damp, rand, wrap, seeded, openLevel, openSheet, resume, openHub, setHome, drawFace } from './engine.js';
+import { G, Walker, $, clamp, damp, rand, wrap, seeded, openLevel, openSheet, resume, openHub, setHome, leave, drawFace } from './engine.js';
 import { Truck, pushOut } from './plumbing.js';
 import { Save } from './save.js';
 import { COLORS, nameOf } from './cast.js';
-import { LEVELS, REUNION } from './levels/index.js';
+import { LEVELS, REUNION, COLISEUM } from './levels/index.js';
 import { openShop } from './shop.js';
 import { openParty } from './party.js';
 import { openStation } from './station.js';
+import { Team, townPlan, inTown, ask, swap, play } from './together.js';
 
 const TAU = Math.PI * 2, HALF = Math.PI / 2, ROADS = [-75, -25, 25, 75], EDGE = 88;
 export const REUNION_STARS = 20;
@@ -74,6 +75,7 @@ export function buildTown(o = {}) {
   w.rod(0, 0.3, 0, 3.4, 3.6, 0.6, '#c9c2b4').rod(0, 0.55, 0, 3, 3, 0.3, '#6ec6f0').rod(0, 1.3, 0, 0.5, 0.7, 2, '#c9c2b4').rod(0, 2.2, 0, 1.4, 0.5, 0.4, '#c9c2b4'); solids.push({ x: 0, z: 0, w: 5.6, d: 5.6, h: 2.4, y: 2.4 });
   for (const [x, z] of [[-12, -9], [12, -9], [-12, 9], [12, 9]]) { w.box(x, 0.95, z, 3.6, 0.16, 1.5, '#c8402f').box(x, 0.5, z + 1.2, 3.6, 0.12, 0.5, '#b8803f').box(x, 0.5, z - 1.2, 3.6, 0.12, 0.5, '#b8803f').box(x, 0.45, z, 0.3, 0.9, 1.2, '#7a5233'); solids.push({ x, z, w: 3.6, d: 2.9, h: 1, y: 1 }); }
   for (const s of [-1, 1]) w.rod(s * 6, 2.6, -11, 0.2, 0.25, 5.2, '#c98d48'); const ban = G.sign('FAMILY REUNION', 12, 1.8, '#e8322a', '#fff', 0.74); ban.position.set(0, 4.6, -11); G.scene.add(ban); w.rod(0, 0.08, -14, 2.9, 2.9, 0.06, '#e8322a').rod(0, 0.09, -14, 2.3, 2.3, 0.07, '#ffd24a');
+  for (const s of [-1, 1]) w.rod(s * 6, 2.6, 11, 0.5, 0.6, 5.2, '#e0c8a0').ball(s * 6, 5.5, 11, 0.7, '#c8402f'); const col = G.sign('THE COLISEUM', 12, 1.8, '#c8402f', '#ffd24a', 0.74); col.position.set(0, 4.6, 11); G.scene.add(col); w.rod(0, 0.08, 14, 2.9, 2.9, 0.06, '#c8402f').rod(0, 0.09, 14, 2.3, 2.3, 0.07, '#ffd24a');
   const tree = (x, z, k) => { w.rod(x, 1.2 * k, z, 0.25 * k, 0.36 * k, 2.4 * k, '#7a5233'); for (let i = 0; i < 4; i++) f.add(new THREE.IcosahedronGeometry(1.5 * k, 1), ['#5da53c', '#6fb548', '#4c9436', '#86c254'][i], x + Math.cos(i * 1.7) * 0.8 * k, (2.9 + i * 0.5) * k, z + Math.sin(i * 1.7) * 0.8 * k); solids.push({ x, z, w: 0.7 * k, d: 0.7 * k, h: 9, y: 9 }); };
   for (const s of [-1, 1]) for (const q of [-1, 1]) { tree(s * 16, q * 16, 1); tree(s * 63, q * 63, 1.5); tree(s * 50, q * 51, 1.1); tree(s * 62, q * 9, 1.3); tree(s * 9, q * 62, 1.3); }
   for (let i = 0; i < 54; i++) { const a = i / 54 * TAU, r = 126 + R() * 24; tree(Math.cos(a) * r, Math.sin(a) * r, 1.8 + R() * 1.4); }
@@ -94,17 +96,17 @@ const STARS = [[75, 5.4, 0], [-75, 5.4, 0], [0, 5.4, 75], [0, 5.4, -75], [84, 1.
 let spot = null;
 export const townSpot = () => spot;
 
-export function openTown(id) { openLevel({ ...TOWN, from: id }); }
+export function openTown(id) { openLevel({ ...TOWN, from: id, ...townPlan() }); }
 const TOWN = {
   id: 'jacob', town: true, title: 'Horschville', kind: '', music: 'suburb-day', line: '', goal: '', tip: '', keysTip: '',
   controls: { stick: true, look: true, a: 'Jet', b: 'Hop out', c: 'Honk', keys: { a: ['Space'], b: ['KeyE', 'Enter', 'KeyJ'], c: ['KeyH', 'KeyK'] } },
   close() { resume(); },
   build() {
     G.sky({ top: '#3f8fd0', hor: '#ffe9c0', fog: [80, 250], clouds: 55, shadow: 34 });
-    const town = buildTown(), { plots, solids } = town, who = Save.who, from = plots.find(p => p.id === this.from) || (this.from === 'reunion' ? { px: 0, pz: -14, face: 0, dx: 0, dz: 0 } : null);
+    const town = buildTown(), { plots, solids } = town, who = Save.who, from = plots.find(p => p.id === this.from) || ({ reunion: { px: 0, pz: -14, face: 0, dx: 0, dz: 0 }, coliseum: { px: 0, pz: 14, face: 0, dx: 0, dz: 0 } }[this.from] || null);
     const stars = LEVELS.reduce((n, L) => n + Save.best(L.key || L.id), 0), open = stars >= REUNION_STARS;
-    const pads = [...plots, { id: 'reunion', px: 0, pz: -14 }];
-    const T = new Truck(from ? from.px : 0, from ? from.pz : 25, from ? from.face + HALF : HALF), W = new Walker(who, { floor: 0, speed: 8, jump: 10.5, dist: 7, pitch: 0.34, solids });
+    const pads = [...plots, { id: 'reunion', px: 0, pz: -14 }, { id: 'coliseum', px: 0, pz: 14 }];
+    const nth = Team.on ? [...Team.mates.keys()].filter(k => k < Team.me).length * 3.6 : 0, T = new Truck((from ? from.px : 0) + nth, from ? from.pz : 25, from ? from.face + HALF : HALF), W = new Walker(who, { floor: 0, speed: 8, jump: 10.5, dist: 7, pitch: 0.34, solids });
     T.seat(W.p, true); let foot = false, near = null, air = 0, tip = 9;
     // everyone at home: cheering if their house is fixed, moping if it is not
     const folk = plots.filter(p => !PLACE[p.id] && p.id !== who).map(p => {
@@ -118,16 +120,19 @@ const TOWN = {
     const map = $('map'), mg = map.getContext('2d'), S = map.width / (EDGE * 2), px = v => (v + EDGE) * S;
     const drawMap = () => {
       mg.fillStyle = '#6aa848'; mg.fillRect(0, 0, map.width, map.height); mg.fillStyle = '#565b6a'; for (const r of ROADS) { mg.fillRect(px(r) - 4, 0, 8, map.height); mg.fillRect(0, px(r) - 4, map.width, 8); }
-      for (const p of plots) { mg.fillStyle = p.ok ? p.C : '#77777c'; mg.fillRect(px(p.x) - 7, px(p.z) - 7, 14, 14); } mg.fillStyle = open ? '#e8322a' : '#55555a'; mg.beginPath(); mg.arc(px(0), px(-14), 6, 0, TAU); mg.fill();
+      for (const p of plots) { mg.fillStyle = p.ok ? p.C : '#77777c'; mg.fillRect(px(p.x) - 7, px(p.z) - 7, 14, 14); } mg.fillStyle = open ? '#e8322a' : '#55555a'; mg.beginPath(); mg.arc(px(0), px(-14), 6, 0, TAU); mg.fill(); mg.fillStyle = '#ffd24a'; mg.beginPath(); mg.arc(px(0), px(14), 6, 0, TAU); mg.fill(); for (const m of Team.mates.values()) if (m.a && m.a[0] >= 0) { mg.fillStyle = COLORS[m.who]; mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(px(m.pos.x), px(m.pos.z), 7, 0, TAU); mg.fill(); mg.stroke(); }
       const b = foot ? W : T; mg.save(); mg.translate(px(b.x), px(b.z)); mg.rotate(-b.yaw); mg.fillStyle = '#fff'; mg.strokeStyle = '#14101a'; mg.lineWidth = 2.5; mg.beginPath(); mg.moveTo(0, 11); mg.lineTo(8, -8); mg.lineTo(-8, -8); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
     };
     const keepFoot = () => { const b = W; for (const a of ['x', 'z']) b[a] = clamp(b[a], 0.5 - EDGE, EDGE - 0.5); for (const s of [-1.3, 1.3]) { const tx = T.x + Math.sin(T.yaw) * s, tz = T.z + Math.cos(T.yaw) * s, dx = b.x - tx, dz = b.z - tz, d = Math.hypot(dx, dz) || 1; if (d < 1.9 && b.y < 2.5) { b.x = tx + dx / d * 1.9; b.z = tz + dz / d * 1.9; } } };
     function enter(p) {
       spot = p.id; Sfx.door(); T.vx = T.vz = 0;
       if (p.id === 'shop') return openShop(who, () => openTown('shop'));
+      if (Team.on && !Team.host) { spot = null; ask(p.id === 'coop' ? 'the fire station' : p.id === 'reunion' ? 'the reunion' : p.id === 'coliseum' ? 'the Coliseum' : p.id === 'party' ? 'Party Night' : `${nameOf(p.id)}'s place`); return; }
+      if (p.id === 'party' && Team.on) { G.banner('One phone only'); return; }
       if (p.id === 'party') return openParty(() => openTown('party'));
-      if (p.id === 'coop') return openStation(() => openTown('coop'));
-      if (p.id === 'reunion') { if (!open) { Sfx.denied(); G.banner(`${REUNION_STARS - stars} more stars`); return; } setHome(() => openTown('reunion')); return openLevel(REUNION); }
+      if (p.id === 'coop') return Team.on ? leave() : openStation(() => openTown('coop'));
+      if (p.id === 'reunion') { if (!open) { Sfx.denied(); G.banner(`${REUNION_STARS - stars} more stars`); return; } if (Team.on) return play(REUNION); setHome(() => openTown('reunion')); return openLevel(REUNION); }
+      if (p.id === 'coliseum') { if (Team.on) return play(COLISEUM); setHome(() => openTown('coliseum')); return openLevel({ ...COLISEUM, id: who }); }
       openDoor(p.id);
     }
     map.classList.remove('off'); drawMap();
@@ -151,12 +156,13 @@ const TOWN = {
         G.label('a', foot ? 'Jump' : 'Jet'); G.label('b', near && slow ? 'Enter' : ride ? 'Drive' : foot ? '' : 'Hop out'); G.label('c', foot ? 'Wave' : 'Honk'); G.dim('a', !foot && T.pressure < 2);
         beam.visible = !!near; if (near) beam.position.set(near.px, 0, near.pz);
         town.animate(dt, t); if ((tip -= dt) < 0 || near) tip = 0;
-        $('tip').textContent = near ? (near.id === 'reunion' ? 'The family reunion' : PLACE[near.id] ? PLACE[near.id][0] : `${nameOf(near.id)}'s place`) : tip > 0 ? 'Drive onto a ring by any house, then tap Enter' : '';
+        $('tip').textContent = near ? (near.id === 'reunion' ? 'The family reunion' : near.id === 'coliseum' ? `The Coliseum${Save.wave ? `: best wave ${Save.wave}` : ''}` : PLACE[near.id] ? PLACE[near.id][0] : `${nameOf(near.id)}'s place`) : tip > 0 ? 'Drive onto a ring by any house, then tap Enter' : '';
         for (const q of folk) { const d = Math.hypot(q.m.position.x - b.x, q.m.position.z - b.z); q.m.visible = d < 75; q.hop = Math.max(0, (q.hop || 0) - dt); q.m.position.y = 0.06 + (q.p.ok ? Math.abs(Math.sin(t * 4 + q.ph)) * 0.16 : 0) + Math.sin(q.hop / 0.5 * Math.PI) * 1.1; q.m.rotation.z = q.p.ok ? Math.sin(t * 4 + q.ph) * 0.06 : 0; if (d < 9 && (q.said -= dt) <= 0) { q.said = 14; G.pop(q.p.ok ? pickLine(q.p.id) : 'Please fix my house!', q.m.position.x, 3, q.m.position.z, 24, q.p.ok ? '#fff' : '#ffb0a0', 2, 0.3); } }
         if (hens) flock.forEach((h, i) => { h.t -= dt; const d = Math.hypot(h.x - b.x, h.z - b.z); if (d < 4) { h.a = Math.atan2(h.x - b.x, h.z - b.z); h.t = 0.8; if (!h.up) { h.vy = 6; if (i % 4 === 0) Sfx.step(); } } const run = d < 6 ? 7 : h.t > 0 ? 1.6 : 0; if (h.t < -1.4) { h.t = rand(0.5, 1.6); h.a = Math.hypot(h.x - coop.px, h.z - coop.pz) > 13 ? Math.atan2(coop.px - h.x, coop.pz - h.z) : rand(0, TAU); } h.vy -= 18 * dt; h.up = Math.max(0, h.up + h.vy * dt); h.x += Math.sin(h.a) * run * dt; h.z += Math.cos(h.a) * run * dt; hens.set(i, h.x, h.up, h.z, run ? Math.sin(t * 20 + i) * 0.15 : h.t < -0.6 ? 0.5 : 0, h.a, 0); });
         const snow = plots.find(p => p.id === 'addi'); if (snow.ok && Math.random() < 0.5) G.burst(snow.x + rand(-7, 7), 12, snow.z + rand(-7, 7), 1, ['#fff', '#dff6ff'], 1, 0.16, 5);
         STARS.forEach((s, i) => { if (Save.found(i)) { if (!s.hid) { s.hid = true; gold.hide(i); } return; } s.hid = false; gold.set(i, s[0], s[1] + Math.sin(t * 2 + i) * 0.2, s[2], 0, t * 2 + i, 0, 0.8); if (Math.hypot(b.x - s[0], b.z - s[2]) < (foot ? 1.4 : 2.8) && Math.abs(b.y + 1 - s[1]) < 2.8) { Save.find(i); Sfx.buy(); G.pop('+1 star', s[0], s[1] + 1.5, s[2], 38, '#ffd24a', 1.3); G.burst(s[0], s[1], s[2], 20, ['#ffd24a', '#fff'], 6, 0.2); } });
         G.stat(`${Save.bank} stars\n${fixed} of 17 fixed`); drawMap();
+        if (Team.on) inTown(dt, t, foot ? [0, W.x, W.y, W.z, W.yaw, Math.hypot(W.vx, W.vz), !W.on, 0] : [1, T.x, T.y, T.z, T.yaw, T.sp, T.steer, T.jet]);
       },
       idle(dt, t) { town.animate(dt, t); },
     };
@@ -170,8 +176,8 @@ const pickLine = id => LINES[id];
 const starHtml = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
 function openDoor(id) {
   $('doorName').textContent = nameOf(id); drawFace($('doorFace'), id, 'smug', 1);
-  $('doorRows').replaceChildren(...LEVELS.filter(L => L.id === id).map(L => { const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('small'), s = document.createElement('div'); b.className = 'pick'; t.textContent = L.title; k.textContent = L.kind; t.append(k); s.className = 'stars'; s.innerHTML = starHtml(Save.best(L.key || L.id)); b.append(t, s); b.addEventListener('click', () => { if (L.page) { location.href = L.page; return; } setHome(() => openTown(id)); openLevel(L); }); return b; }));
-  $('doorPlay').classList.toggle('off', Save.who === id); $('doorPlay').onclick = () => { Save.who = id; openTown(id); };
+  $('doorRows').replaceChildren(...LEVELS.filter(L => L.id === id).map(L => { const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('small'), s = document.createElement('div'); b.className = 'pick'; t.textContent = L.title; k.textContent = L.kind; t.append(k); s.className = 'stars'; s.innerHTML = starHtml(Save.best(L.key || L.id)); b.append(t, s); b.addEventListener('click', () => { if (Team.on) { play(L); return; } if (L.page) { location.href = L.page; return; } setHome(() => openTown(id)); openLevel(L); }); return b; }));
+  $('doorPlay').classList.toggle('off', Save.who === id); $('doorPlay').onclick = () => { Save.who = id; swap(id); openTown(id); };
   $('doorUp').onclick = () => openShop(id, () => openTown(id)); openSheet('door');
 }
 $('doorBack').addEventListener('click', resume);

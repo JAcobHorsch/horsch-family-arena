@@ -48,8 +48,9 @@ export default {
     const C = { x: 0, y: 0, z: -4, vx: 0, vy: 0, vz: 0, yaw: 0, air: 0, pitch: 0, roll: 0, steer: 0 };
     let time = 90 + U.a * 2, score = 0, nitro = 100, drift = 0, camY = 0, jumpBest = 0, kx = 0, kz = 0; const left = racks.map(() => 10);
     const add = (n, text, x, y, z, s = 30) => { score += n; G.pop(`${text} +${n}`, x, y, z, s, '#ffd24a', 1.1); };
+    function fall(p, vx, vz) { const a = rand(-0.5, 0.5), k = rand(0.5, 0.95); Object.assign(p, { up: false, y: 0.6, vx: (vx * Math.cos(a) - vz * Math.sin(a)) * k, vz: (vz * Math.cos(a) + vx * Math.sin(a)) * k, vy: rand(4, 10), wx: rand(-9, 9), wz: rand(-9, 9), life: 3.5 }); left[p.k]--; score += 10 + U.w; Sfx.hit(); G.shake(0.12); if (!left[p.k]) { G.banner('STRIKE!'); add(100, 'Strike', p.x, 4, p.z, 40); Sfx.coin(); G.slow(0.35, 0.3); } }
     return {
-      state: { get score() { return score; }, C, pins, X, hoops, racks, left, ramps, get score() { return score; }, get time() { return time; } },
+      state: { C, road: { ground, keep(b) { const r = Math.hypot(b.x, b.z); if (r > EDGE) { b.x *= EDGE / r; b.z *= EDGE / r; b.bump(-b.x / EDGE, -b.z / EDGE); } } }, fall, add, pins, X, hoops, racks, left, ramps, get score() { return score; }, get time() { return time; } },
       update(dt, t) {
         const I = G.in; time -= dt;
         const fx = Math.sin(C.yaw), fz = Math.cos(C.yaw), sp = C.vx * fx + C.vz * fz, lat = C.vx * fz - C.vz * fx, grd = C.y <= ground(C.x, C.z) + 0.05;
@@ -85,7 +86,6 @@ export default {
           for (const q of pins) if (q.up && q.k === p.k && Math.hypot(q.x - p.x, q.z - p.z) < 1.35 && Math.hypot(p.vx, p.vz) > 2) fall(q, p.vx * 0.9, p.vz * 0.9);
           p.life -= dt; if (p.life < 0) { p.gone = true; PI.hide(i); } else PI.set(i, p.x, p.y, p.z, p.rx, 0, p.rz, Math.min(1, p.life));
         });
-        function fall(p, vx, vz) { const a = rand(-0.5, 0.5), k = rand(0.5, 0.95); Object.assign(p, { up: false, y: 0.6, vx: (vx * Math.cos(a) - vz * Math.sin(a)) * k, vz: (vz * Math.cos(a) + vx * Math.sin(a)) * k, vy: rand(4, 10), wx: rand(-9, 9), wz: rand(-9, 9), life: 3.5 }); left[p.k]--; score += 10 + U.w; Sfx.hit(); G.shake(0.12); if (!left[p.k]) { G.banner('STRIKE!'); add(100, 'Strike', p.x, 4, p.z, 40); Sfx.coin(); G.slow(0.35, 0.3); } }
         for (const h of hoops) { h.cool -= dt; h.m.material.color.set(h.cool > 0 ? '#8a8a94' : Math.sin(t * 20) > 0 ? '#ff7a2c' : '#ffb04a'); if (h.cool <= 0) { if (Math.random() < 0.4) { const a = rand(0, TAU); G.burst(h.m.position.x + Math.cos(a) * 4.3 * Math.cos(h.m.rotation.y), h.m.position.y + Math.sin(a) * 4.3, h.m.position.z - Math.cos(a) * 4.3 * Math.sin(h.m.rotation.y), 1, ['#ff7a2c', '#ffd24a'], 1, 0.4, -4); } if (Math.hypot(C.x - h.m.position.x, C.y + 0.8 - h.m.position.y, C.z - h.m.position.z) < 4.6) { h.cool = 12; add(150, 'FLAMING HOOP', C.x, C.y + 3, C.z, 38); Sfx.buy(); nitro = 100; } } }
         // rex wanders, roars, and gets flattened at speed
         X.hit -= dt; if (X.hp > 0) { const dx = X.goal[0] - X.x, dz = X.goal[1] - X.z; if (Math.hypot(dx, dz) < 5) X.goal = [rand(-55, 55), rand(-55, 55)]; X.yaw += wrap(Math.atan2(dx, dz) - X.yaw) * dt * 1.5; if (X.hit <= 0) { X.x += Math.sin(X.yaw) * dt * 5.5; X.z += Math.cos(X.yaw) * dt * 5.5; }

@@ -7,6 +7,7 @@ import { Save } from './save.js';
 import { FAMILY, COLORS, nameOf } from './cast.js';
 import { COOP } from './levels/index.js';
 import { setCrew } from './levels/coop.js';
+import { Team, begin, stop, hear as teamHear, join as teamJoin, drop as teamDrop } from './together.js';
 import { Room, SEATS, drawQr, joinLink, cleanCode, stayAwake } from './net.js';
 
 const ROLE = ['Truck 1 driver', 'Truck 1 hose', 'Truck 2 driver', 'Truck 2 hose'], SPOT = [[-3.9, 3.4], [-1.5, 3.4], [1.5, 3.4], [3.9, 3.4]];
@@ -49,17 +50,17 @@ const SET = {
 function draw() {
   const host = !room || room.host, n = Object.keys(players).length, ready = room && (room.host ? room.ready : n > 0);
   $('stTitle').textContent = host ? 'Fire Station' : 'You are in!'; if (!ready && !host) $('stTitle').textContent = 'Joining...';
-  $('stNote').textContent = note || (!ready ? (host ? 'Opening the station...' : 'Finding the other phone...') : !host ? (playing ? 'They are out on a call. You roll next round.' : 'Tap a seat to switch jobs. The host starts the run.') : n < 2 ? 'Scan with a phone camera to join. Up to 4 players.' : 'Tap a seat to switch jobs. Start when everyone is in.');
+  $('stNote').textContent = note || (!ready ? (host ? 'Opening the station...' : 'Finding the other phone...') : !host ? (playing ? 'They are out on a call. You roll next round.' : 'Pick who you are. The host chooses where you all go.') : n < 2 ? 'Scan with a phone camera to join. Up to 4 players.' : 'Pick who you are, then choose where to go together.');
   $('stCode').textContent = ready ? room.code : ''; $('stQr').classList.toggle('off', !ready); $('stCodeBox').classList.toggle('off', !ready);
   if (ready && shown !== room.code) { shown = room.code; drawQr($('stQr'), joinLink(room.code)).catch(() => { $('stQr').classList.add('off'); }); }
   const mine = players[me];
   $('stSeats').replaceChildren(...seats.map((id, i) => { const p = players[id], b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'), s = document.createElement('small'); c.width = c.height = 80; if (p) drawFace(c, p.who, 'smug', 1); t.textContent = p ? nameOf(p.who) + (id === me ? ' (you)' : '') : 'Open seat'; s.textContent = ROLE[i]; t.append(s); b.append(c, t); b.className = `seat ${i < 2 ? 'one' : 'two'}${id === me ? ' on' : ''}${p ? '' : ' open'}`; b.disabled = id === me || !ready || playing; b.addEventListener('click', () => { Sfx.step(); if (room.host) sit(me, i); else room.send({ k: 'seat', n: i }); }); return b; }));
   $('stFaces').classList.toggle('off', !mine); [...$('stFaces').children].forEach((b, i) => b.classList.toggle('on', !!mine && mine.who === FAMILY[i]));
-  $('stGo').classList.toggle('off', !host && !note); $('stGo').textContent = note ? 'Try again' : 'Start'; $('stGo').disabled = !note && (n < 2 || playing);
+  $('stGo').classList.toggle('off', !host && !note); $('stGo').textContent = note ? 'Try again' : 'Fire Run'; $('stGo').disabled = !note && (n < 2 || playing); for (const k of ['stCol', 'stRoam']) { $(k).classList.toggle('off', !host || !!note); $(k).disabled = n < 2 || playing; }
   $('stLocal').classList.toggle('off', !host && !note); $('stJoin').classList.toggle('off', !(host && n < 2));
 }
 for (const id of FAMILY) { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 80; drawFace(c, id, 'neutral', 1); b.append(c); b.setAttribute('aria-label', `Play as ${nameOf(id)}`); b.addEventListener('click', () => { if (!room || !players[me]) return; Sfx.step(); Voices.react(id, 'pick'); Save.who = id; if (room.host) { players[me] = { who: id, form: form(id) }; share(); } else room.send({ k: 'who', who: id, form: form(id) }); }); $('stFaces').append(b); }
-function lobby() { crew = null; setCrew(null); openScene(SET); openSheet('station'); draw(); }
+function lobby() { stop(); crew = null; setCrew(null); openScene(SET); openSheet('station'); draw(); }
 
 /* ------------------------------ host ------------------------------ */
 
@@ -70,7 +71,7 @@ const HOST = {
   open() { players = { host: { who: Save.who, form: form(Save.who) } }; seats = ['host', null, null, null]; draw(); },
   join() {},
   drop(id) {
-    delete players[id]; seats = seats.map(s => (s === id ? null : s));
+    delete players[id]; if (Team.on) teamDrop(id); seats = seats.map(s => (s === id ? null : s));
     if (crew) { crew.seats.forEach((s, i) => { if (s === id) crew.seats[i] = null; }); promote(crew.seats); tellCrew(); G.banner('Somebody dropped out'); }
     share();
   },
@@ -80,8 +81,9 @@ const HOST = {
       const n = seats.indexOf(null); if (n < 0) return; players[id] = p; seats[n] = id; Sfx.door();
       // an empty hose on a truck that is already out gets a pair of hands right away
       const k = crew && playing ? [1, 3].find(i => crew.seats[i - 1] && !crew.seats[i]) : 0; if (k) { crew.seats[k] = id; crew.players[id] = p; tellCrew(); }
-      share(); if (k) room.send({ k: 'go', players: crew.players, seats: crew.seats }, id);
+      share(); if (Team.on) teamJoin(id); if (k) room.send({ k: 'go', players: crew.players, seats: crew.seats }, id);
     } else if (!players[id]) return;
+    else if (String(m.k).startsWith('t.')) teamHear(id, m);
     else if (m.k === 'who') { if (!playing) { players[id] = person(m); share(); } }
     else if (m.k === 'seat') sit(id, m.n);
     else if (m.k === 'i' && crew && playing) hear(id, m);
@@ -104,14 +106,15 @@ const GUEST = {
   open() {}, drop() {},
   join() { room.send({ k: 'hi', who: Save.who, form: form(Save.who) }); },
   data(_, m) {
+    if (String(m.k).startsWith('t.')) { if (!Team.on && (m.k === 't.town' || m.k === 't.level')) begin(party()); teamHear('host', m); return; }
     if (m.k === 'lobby') { [players, seats] = checked(m); me = String(m.you); playing = !!m.playing; draw(); }
     else if (m.k === 'go') { const [p, s] = checked(m); if (!s.includes(me)) return; playing = true; roll(p, s); }
     else if (m.k === 'crew' && crew) { const [p, s] = checked(m); Object.assign(crew.players, p); s.forEach((v, i) => { crew.seats[i] = v; }); }
     else if (m.k === 's' && crew) hear('host', m);
     else if (m.k === 'end' && crew) { playing = false; const n = Math.max(0, Math.min(3, m.n | 0)), text = String(m.text).slice(0, 300); if (n) G.win(n, text); else G.lose(text); }
-    else if (m.k === 'back') { playing = false; if (crew) lobby(); }
+    else if (m.k === 'back') { playing = false; if (crew || Team.on) lobby(); }
   },
-  fail(why) { note = WHY[why]; players = {}; seats = Array(SEATS).fill(null); playing = false; if (crew) lobby(); else draw(); },
+  fail(why) { note = WHY[why]; players = {}; seats = Array(SEATS).fill(null); playing = false; if (crew || Team.on) lobby(); else draw(); },
 };
 
 /* ------------------------------ rolling out ------------------------------ */
@@ -123,7 +126,10 @@ function roll(ps, ss) {
 }
 // where "Leave" and the results lead
 function home() { if (playing) { if (!room.host) return quit(); playing = false; room.send({ k: 'back' }); share(); } lobby(); }
-function quit() { if (room) { const r = room; room = null; r.dead || r.close(); } setCrew(null); crew = null; playing = false; stayAwake(false); if (/[?&]join=/.test(location.search)) history.replaceState(null, '', location.pathname); setHome(null); exit(); }
+function quit() { stop(); if (room) { const r = room; room = null; r.dead || r.close(); } setCrew(null); crew = null; playing = false; stayAwake(false); if (/[?&]join=/.test(location.search)) history.replaceState(null, '', location.pathname); setHome(null); exit(); }
+// the same room, for driving around town and playing levels together
+const party = () => ({ room, me, host: room.host, get players() { return players; }, set players(p) { players = p; }, quit, station() { room.send({ k: 'back' }); playing = false; share(); lobby(); } });
+const together = first => { if (!room || !room.host || playing || Object.keys(players).length < 2) return; Sfx.special(); begin(party(), first); };
 function connect(code) {
   if (room) room.close(); note = ''; players = {}; seats = Array(SEATS).fill(null); playing = false; shown = ''; me = code ? '' : 'host';
   const on = {}, mine = {}; for (const k of ['open', 'join', 'drop', 'data', 'fail']) on[k] = (...a) => { if (room === mine.r) (code ? GUEST : HOST)[k](...a); };
@@ -133,6 +139,8 @@ let last = '';
 // back: where to go afterwards. code: join somebody else's station instead of opening one.
 export function openStation(back, code) { exit = back; last = cleanCode(code); stayAwake(true); lobby(); connect(last); }
 $('stGo').addEventListener('click', () => { if (note) connect(last); else start(); });
+$('stRoam').addEventListener('click', () => together('town'));
+$('stCol').addEventListener('click', () => together('coliseum'));
 $('stBack').addEventListener('click', quit);
 $('stLocal').addEventListener('click', () => { const back = exit; exit = () => {}; quit(); setHome(back); openLevel(COOP); });
 $('stJoin').addEventListener('submit', e => { e.preventDefault(); const c = cleanCode($('stInput').value); $('stInput').value = ''; $('stInput').blur(); if (c.length === 5) { last = c; connect(c); } else { Sfx.denied(); $('stNote').textContent = 'A code is five letters.'; } });
