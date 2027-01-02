@@ -105,3 +105,6 @@ Each level shows its touch or keyboard controls before it starts. Controllers wo
 - `js/ui.js` — save data + DOM screens (title, select, marketplace, defeat, pause)
 - `js/input.js` — multi-touch controls + keyboard fallback
 - `js/audio.js` — tiny WebAudio synth for SFX
+- `js/voices.js`, `voices/` — what everyone says, and the recordings. Both games use them. A line with no
+  recording is just silent. To add or change lines, edit `voices.js`, then follow `tools/voices/record.py`
+  (free VoxCPM2 model; the voices are invented from the descriptions in `cast.json`, nobody's real voice is copied)
