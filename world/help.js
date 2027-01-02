@@ -7,7 +7,7 @@
 import { G, clamp, wrap } from './engine.js';
 
 export const SIDE = {
-  'jacob-pipe': 'Surf together. Clogs and gold count for everybody', addi: 'Ski together. Crystals count for everybody', cassandra: 'Everybody flies. Every ingredient counts', isla: 'Split up and clear each planet together',
+  'jacob-pipe': 'Surf together. Clogs and gold count for everybody', addi: 'Ski together. Every coin counts for everybody', cassandra: 'Everybody flies. Every ingredient counts', isla: 'Split up and clear each planet together',
   myah: 'Everybody has a laundry ball. Roll up the house', hayes: 'Everybody has a mech. Take him down together', brooks: 'Everybody is a pinball. One big score', jordan: 'Everybody has a camera. The best photo of each creature counts',
   jerod: 'Print your own tower next to theirs', todd: 'Everybody is giant. Flatten the city', samantha: 'Everybody has a giant chicken. Herd the flock', levi: 'Everybody has a muscle car. One big score',
   erika: 'Race each other to the porta-potty', dayne: 'Race each other to Kansas City', sonya: 'Climb together. Gold books count for everybody',

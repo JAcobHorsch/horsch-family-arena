@@ -485,13 +485,13 @@ function finish(n, text, extra) {
   if (G.mode !== 'play') return;
   G.mode = 'over'; releaseAll(); if (idle) { idle = false; show('pause', false); } if (tap) tap('end', [n, text]);
   if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
-  let pay = 0; const paid = level.paid, mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
-  if (n) { if (!paid) pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
+  let pay = 0, more = 0; const paid = level.paid, mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
+  if (n) { if (!paid) { pay = Save.finish(level.key || level.id, n); more = run.extra ? run.extra() : 0; if (more) Save.give(more); } /* Avalanche also pays for coins */ Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
   const done = level;
   setTimeout(() => {
     if (level !== done || G.mode !== 'over') return;
     $('resTitle').textContent = n ? (n === 3 ? 'Perfect!' : 'You did it!') : 'So close!';
-    $('resText').textContent = text; $('resPay').textContent = pay ? `+${pay} star${pay > 1 ? 's' : ''} to spend. You have ${Save.bank}.` : '';
+    $('resText').textContent = text; $('resPay').textContent = !pay ? '' : more ? `+${pay} star${pay > 1 ? 's' : ''} for the run and +${more} for your coins. You have ${Save.bank} to spend.` : `+${pay} star${pay > 1 ? 's' : ''} to spend. You have ${Save.bank}.`;
     $('resStars').innerHTML = [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
     $('resExtra').replaceChildren(...(extra ? [extra] : []));
     drawFace($('resFace'), done.id, n ? 'smug' : 'hurt', 1);

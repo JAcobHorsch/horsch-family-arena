@@ -11,7 +11,7 @@ const TURN = 60;
 const SCORE = {
   todd: ['buildings', s => s.down], sonya: ['meters up', s => Math.max(0, Math.round(s.S.y))], jerod: ['layers', s => s.best], 'jacob-pipe': ['wrenches', s => s.got],
   samantha: ['chickens', s => s.home], cassandra: ['ingredients', s => s.got], erika: ['meters', s => Math.max(0, Math.round(s.E.z))], levi: ['points', s => s.score], ronathon: ['minivans', s => s.out],
-  tim: ['fires out', s => s.put], myah: ['cm wide', s => Math.round(s.b.r * 200)], isla: ['bottles', s => s.got], hayes: ['school supplies', s => s.kills], addi: ['meters', s => Math.max(0, Math.round(s.a.s))], brooks: ['points', s => s.score], dayne: ['miles', s => Math.max(0, Math.round(s.D.z / 2))],
+  tim: ['fires out', s => s.put], myah: ['cm wide', s => Math.round(s.b.r * 200)], isla: ['bottles', s => s.got], hayes: ['school supplies', s => s.kills], addi: ['coins', s => s.got], brooks: ['points', s => s.score], dayne: ['miles', s => Math.max(0, Math.round(s.D.z / 2))],
 };
 const SAY = {
   hello: ['Welcome to Party Night! I am Jerod. I have milk, a microphone and very low expectations.', 'It is Party Night! Somebody here is about to be very disappointed in themselves.'],
