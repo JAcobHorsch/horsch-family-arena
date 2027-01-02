@@ -67,3 +67,7 @@ button:focus-visible, a:focus-visible { outline:3px solid #fff; outline-offset:3
   #title h1 { font-size:15vh; margin-top:var(--t); } #title { gap:7px; }
   #talk { min-height:104px; } #banner { top:22%; }
 }
+#menu { position:absolute; top:calc(var(--t) + 78px); right:var(--r); min-height:44px; padding:0 14px; background:rgba(20,16,26,.78); border:2.5px solid rgba(255,255,255,.5); border-radius:12px; }
+#pause { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(20,16,26,.45); } #pause div { display:flex; flex-direction:column; gap:10px; width:min(360px, calc(100vw - 24px)); padding:16px 18px; background:rgba(20,16,26,.95); border:4px solid var(--gold); border-radius:20px; } #pause h2 { font-size:28px; } #pause p { font-size:14px; font-weight:600; color:#c9c0d8; }
+#pause button { min-height:48px; background:#33294e; border:2.5px solid rgba(255,255,255,.4); border-radius:13px; } #pause #pzGo { background:var(--gold); color:var(--ink); border-color:var(--ink); } #pause #pzAdd { color:var(--gold); border-color:var(--gold); }
+@media (max-height:480px) { #pause div { gap:6px; padding:10px 16px; } #pause button { min-height:44px; } #pause h2 { font-size:22px; } }

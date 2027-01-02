@@ -109,7 +109,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (/^(Arrow|Space)/.test(e.code) && G.mode !== 'hub') e.preventDefault();
   if (e.repeat || !level) return;
-  if (e.code === 'Escape') return leave();
+  if (e.code === 'Escape') return back();
   if (G.mode === 'play' && (e.code === 'KeyQ' || e.code === 'KeyE') && level.controls.tabs) input.tab = e.code === 'KeyQ' ? -1 : 1;
   if (G.mode === 'intro' && /Space|Enter/.test(e.code)) { e.preventDefault(); return startPlay(); }
   if (G.mode !== 'play') return;
@@ -158,7 +158,7 @@ function readPads(dt) {
   const p = pads[0] || pads[1];
   menuCool -= dt;
   if (!p) return;
-  if (p.start && !p.was.start && level) { leave(); return; }
+  if (p.start && !p.was.start && level) { back(); return; }
   if (G.mode === 'play' && !document.querySelector('.sheet:not(.off)')) return;
   // in menus the stick walks between buttons
   const open = [...document.querySelectorAll('.sheet')].filter(s => !s.classList.contains('off')).pop() || (G.mode === 'hub' ? $('hub') : null);
@@ -424,7 +424,24 @@ function newScene() {
   camera.up.set(0, 1, 0); camera.near = 0.1; makeBits(G.scene); resize();
 }
 const show = (id, on) => $(id).classList.toggle('off', !on);
-let hub = null, referee = null, home = null;
+let hub = null, referee = null, home = null, menu = null;
+// The menu button, Escape and Start open the pause menu while something is being played. It says true if it took the tap.
+export function setMenu(f) { menu = f; }
+const back = () => { if (referee || !menu || !menu()) leave(); };
+// idle: my menu is up but the game goes on around me. frozen: the host paused it for everybody.
+let idle = false, frozen = '', still = false;
+// stopped dead: not even the clock moves, so nothing jumps afterwards
+export function hold(on) { still = on; }
+export function setIdle(on) { idle = on; if (on) releaseAll(); }
+export function freeze(who) { frozen = who || ''; releaseAll(); input.aHit = input.bHit = input.cHit = false; $('tip').textContent = frozen ? `${frozen} paused the game` : ''; }
+// where leaving goes
+export const exitName = () => (level.room ? (level.room === true ? 'Fire station' : level.room === 'Town' ? 'Back to town' : 'Leave the game') : level.town || !home ? 'All levels' : 'Back to town');
+// What the buttons say. Called again when a friend joins halfway through.
+export function relabel() {
+  const L = level; $('quit').textContent = referee ? 'Quit' : 'Menu'; $('introBack').textContent = $('resHub').textContent = home || L.room ? 'Town' : 'Levels';
+  // a level played with other phones goes back to their shared lobby, and only the host can start another
+  show('resAgain', !L.room || !!L.again); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Continue' : 'Next';
+}
 export function setHub(h) { hub = h; }
 // Where "Levels" and Escape lead: the line-up, unless the level was entered from town.
 export function setHome(f) { home = f; }
@@ -432,14 +449,14 @@ export function leave() { if (G.mode !== 'menu' && level && level.quit) level.qu
 // A referee times the next level and takes its result instead of the star bank: { time, done({ n, left }), quit() }.
 export function setReferee(r) { referee = r; if (!r) $('clock').textContent = ''; }
 export function openHub() {
-  releaseAll(); Voices.stop(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; judge = null; G.side = null; G.mode = 'hub'; run = hub.build(G);
+  releaseAll(); idle = still = false; frozen = ''; Voices.stop(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = null; home = null; judge = null; G.side = null; G.mode = 'hub'; run = hub.build(G);
   for (const e of document.querySelectorAll('.sheet, #hud, #team, #map')) e.classList.add('off');
   show('hub', true); music('campaign-map');
 }
 // Which buttons are on screen, for somebody whose controls are not the level's own.
 export function padKit(c) { $('hud').classList.remove('two'); for (const n of ['a', 'b', 'c']) { show('b' + n.toUpperCase(), !!c[n]); if (c[n]) G.label(n, c[n]); G.dim(n, false); } }
 export function openLevel(L) {
-  releaseAll(); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; judge = null; G.side = L.side || null; G.hush = false; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
+  releaseAll(); newScene(); bannerT = 0; idle = still = false; frozen = ''; $('banner').classList.remove('on'); level = L; G.mode = 'intro'; judge = null; G.side = L.side || null; G.hush = false; G.up = referee || L.town ? NO_POWER : Save.power(L.id);
   for (const e of document.querySelectorAll('.sheet, #team, #map')) e.classList.add('off');
   show('hub', false); show('hud', false); show('meter', false); G.stat('');
   // other phones build the same level from the same random numbers and the host's save
@@ -451,24 +468,22 @@ export function openLevel(L) {
   $('tip').textContent = ''; $('tip').style.color = ''; $('pad').style.visibility = ''; $('introTitle').textContent = L.title; $('introKind').textContent = L.kind; $('introLine').textContent = L.line; $('introGoal').textContent = L.goal;
   $('introTip').textContent = matchMedia('(hover:hover) and (pointer:fine)').matches ? L.keysTip : L.tip;
   drawFace($('introFace'), L.id, L.expr || 'determined', 1);
-  $('hudName').textContent = L.title; $('quit').textContent = L.town ? 'Menu' : referee ? 'Quit' : home ? 'Town' : 'Levels'; $('introBack').textContent = $('resHub').textContent = home ? 'Town' : 'Levels';
-  // a level played with other phones goes back to their shared lobby, and only the host can start another
-  if (L.room) $('quit').textContent = L.room; show('resAgain', !L.room); show('resHub', !L.room); $('resNext').textContent = L.room ? 'Continue' : 'Next';
+  $('hudName').textContent = L.title; relabel();
   Voices.stop(); Voices.cast(L.town ? null : L.id); chatter = 25;
   if (L.town || referee) startPlay(); else { show('intro', true); Voices.say(L.id, L.line.replace(/"/g, '')); }
 }
 // Puts a sheet over the running level (or a scene built just for it) and stops play until resume().
-export function openSheet(id) { releaseAll(); for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); show(id, true); G.mode = 'menu'; }
-export function resume() { for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); input.aHit = input.bHit = input.cHit = false; G.mode = 'play'; }
+export function openSheet(id) { releaseAll(); idle = still = false; for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); show(id, true); G.mode = 'menu'; }
+export function resume() { idle = still = false; for (const e of document.querySelectorAll('.sheet')) e.classList.add('off'); input.aHit = input.bHit = input.cHit = false; G.mode = 'play'; }
 export function openScene(L) {
-  releaseAll(); Voices.cast(null); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER; judge = null; G.side = null;
+  releaseAll(); idle = still = false; frozen = ''; Voices.cast(null); newScene(); bannerT = 0; $('banner').classList.remove('on'); level = L; G.mode = 'menu'; G.up = NO_POWER; judge = null; G.side = null;
   for (const e of document.querySelectorAll('.sheet, #hud, #hub, #team, #map')) e.classList.add('off');
   run = L.build(G); music(L.music || 'campaign-map');
 }
 export function startPlay() { if (G.mode !== 'intro') return; releaseAll(); input.aHit = input.bHit = input.cHit = false; show('intro', false); show('hud', true); G.mode = 'play'; music(level.music || 'suburb-day'); if (run.start) run.start(); }
 function finish(n, text, extra) {
   if (G.mode !== 'play') return;
-  G.mode = 'over'; releaseAll(); if (tap) tap('end', [n, text]);
+  G.mode = 'over'; releaseAll(); if (idle) { idle = false; show('pause', false); } if (tap) tap('end', [n, text]);
   if (referee) { const r = referee; referee = null; $('clock').textContent = ''; if (n) Sfx.victory(); else Sfx.defeat(); setTimeout(() => r.done({ n, left: Math.max(0, r.time) }), 1100); return; }
   let pay = 0; const paid = level.paid, mine = Voices.who; setTimeout(() => Voices.react(mine, n ? 'win' : 'lose'), 700);
   if (n) { if (!paid) pay = Save.finish(level.key || level.id, n); Sfx.victory(); if (!muted) MUSIC.sting('triumph'); } else { Sfx.defeat(); }
@@ -485,7 +500,7 @@ function finish(n, text, extra) {
 }
 $('introGo').addEventListener('click', startPlay);
 $('introBack').addEventListener('click', leave);
-$('quit').addEventListener('click', leave);
+$('quit').addEventListener('click', back);
 $('resAgain').addEventListener('click', () => (level.again ? level.again() : openLevel(level)));
 $('resHub').addEventListener('click', leave);
 $('resNext').addEventListener('click', () => hub.next(level));
@@ -503,9 +518,9 @@ export function tick(raw) {
   if (slowT > 0) { slowT -= raw; dt *= slowK; }
   readPads(raw);
   if (!G.scene) return;
-  G.time += dt;
-  if (G.mode === 'play') {
-    readInput(raw);
+  if (!still && !(frozen && G.mode === 'play')) G.time += dt;
+  if (G.mode === 'play' && !frozen) {
+    readInput(raw); if (idle) { for (const k of ['x', 'y', 'lookX', 'lookY', 'x2', 'y2', 'tab']) input[k] = 0; for (const k of ['a', 'b', 'c', 'aHit', 'bHit', 'cHit', 'a2']) input[k] = false; }
     for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].t -= dt) <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); }
     if (run && G.mode === 'play') run.update(dt, G.time);
     // not every level has hits or special moves, so now and then they just say something

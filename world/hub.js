@@ -1,7 +1,7 @@
 // Level select: the whole family lined up on a stage.
 import * as THREE from 'three';
 import { Mold, matWorld } from './art.js';
-import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, stars, boot, leave } from './engine.js';
+import { $, G, TAU, damp, wrap, drawFace, openLevel, openHub, setHub, setHome, startPlay, stars, boot, leave } from './engine.js';
 import { BUILD } from './version.js';
 import { LEVELS, ALL, COOP, REUNION, COLISEUM } from './levels/index.js';
 import { Save } from './save.js';
@@ -9,8 +9,9 @@ import { COLORS, nameOf, arena } from './cast.js';
 import { openTown, townSpot, REUNION_STARS } from './town.js';
 import { openShop, onForm } from './shop.js';
 import { openParty } from './party.js';
-import { openStation } from './station.js';
-import { Team, play, swap } from './together.js';
+import { openStation, endRoom } from './station.js';
+import { Team, play, swap, solo, rest } from './together.js';
+import { openPause, invite as openInvite } from './pause.js';
 import { cleanCode } from './net.js';
 
 // one pedestal per person; some people have several levels
@@ -41,8 +42,9 @@ function showLevel() {
   [...$('pickTabs').children].forEach((b, n) => b.classList.toggle('on', n === c.sub));
 }
 function enter(L) {
+  if (Team.on) { play(L); return; }
   if (L.page) { location.href = L.page; return; }
-  openLevel(L);
+  solo(L);
 }
 function fillStrip() {
   $('strip').replaceChildren(...CAST.map((L, i) => {
@@ -58,7 +60,7 @@ function fillStrip() {
 const GAP = 3.1;
 setHub({
   build() {
-    G.sky({ top: '#2c1a58', hor: '#ff9a6a', bot: '#3a1f5a', hemiTop: '#ffd9c0', hemiBot: '#5a3a7a', hemi: 1.6, sun: 2.4, sunColor: '#ffe0b0', dir: [-10, 22, 26], fog: [26, 90], stars: 300 });
+    rest(); G.sky({ top: '#2c1a58', hor: '#ff9a6a', bot: '#3a1f5a', hemiTop: '#ffd9c0', hemiBot: '#5a3a7a', hemi: 1.6, sun: 2.4, sunColor: '#ffe0b0', dir: [-10, 22, 26], fog: [26, 90], stars: 300 });
     const m = new Mold(), n = CAST.length;
     m.box(n * GAP / 2, -0.6, -3, n * GAP + 90, 1, 17, '#4a2f6e').box(n * GAP / 2, -0.12, -3, n * GAP + 90, 0.1, 16.4, '#5d3d86');
     for (let i = -6; i < n + 7; i++) {
@@ -96,7 +98,7 @@ setHub({
       },
     };
   },
-  next(L) { if (!LEVELS.includes(L)) { leave(); return; } const N = LEVELS[(LEVELS.indexOf(L) + 1) % LEVELS.length], i = CAST.findIndex(c => c.id === N.id); CAST[i].sub = CAST[i].levels.indexOf(N); select(i, true); if (N.page) openHub(); else openLevel(N); },
+  next(L) { L = L.src || L; if (!LEVELS.includes(L)) { leave(); return; } const N = LEVELS[(LEVELS.indexOf(L) + 1) % LEVELS.length], i = CAST.findIndex(c => c.id === N.id); CAST[i].sub = CAST[i].levels.indexOf(N); select(i, true); if (N.page) openHub(); else solo(N); },
 });
 $('pickPlay').addEventListener('click', () => enter(chosen()));
 const view = $('view');
@@ -111,14 +113,14 @@ addEventListener('keydown', e => {
 });
 const jump = id => { const i = CAST.findIndex(c => c.id === id); if (i >= 0) select(i, true); };
 $('goTown').addEventListener('click', () => { Save.who = CAST[at].id; openTown(townSpot()); });
-$('goParty').addEventListener('click', () => openParty(openHub));
+$('goParty').addEventListener('click', () => { endRoom(); openParty(openHub); });
 $('goCoop').addEventListener('click', () => openStation(openHub));
-$('goReunion').addEventListener('click', () => openLevel(REUNION));
-$('goColiseum').addEventListener('click', () => openLevel({ ...COLISEUM, id: Save.who }));
+$('goReunion').addEventListener('click', () => enter(REUNION));
+$('goColiseum').addEventListener('click', () => enter(COLISEUM));
 $('goShop').addEventListener('click', () => openShop(CAST[at].id, openHub));
 // a final form gets its own curtain call
 onForm(id => { at = CAST.findIndex(c => c.id === id); openHub(); G.banner(arena(id).finalForm.name); for (let k = 0; k < 4; k++) setTimeout(() => G.mode === 'hub' && G.burst(at * GAP + G.rand(-1, 1), 2.5, 0.5, 40, ['#ffd24a', '#fff', COLORS[id]], 6, 0.16), k * 300); });
-Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION, COLISEUM }, Team, openTown, openParty, openStation, openShop, Save, jump, play, swap });
-const invite = cleanCode(new URLSearchParams(location.search).get('join'));
-if (invite) openStation(() => openTown('coop'), invite); else if (location.hash === '#levels') openHub(); else openTown(); boot();
+Object.assign(window.WORLD, { levels: LEVELS, extra: { COOP, REUNION, COLISEUM }, Team, openTown, openParty, openStation, openShop, Save, jump, play, swap, solo, openPause });
+const ask = new URLSearchParams(location.search), invite = cleanCode(ask.get('join')), add = LEVELS.find(L => keyOf(L) === ask.get('add'));
+if (add) { history.replaceState(null, '', location.pathname); setHome(() => openTown(add.id)); solo(add); startPlay(); openInvite(); } else if (invite) openStation(() => openTown('coop'), invite); else if (location.hash === '#levels') openHub(); else openTown(); boot();
 $('build').textContent = $('stBuild').textContent = `Build ${BUILD}`;

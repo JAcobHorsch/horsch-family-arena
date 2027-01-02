@@ -3,7 +3,7 @@
 // phone, are mirrored to the others (mirror.js), and everybody fights in them.
 import * as THREE from 'three';
 import { Mold, Person, matWorld } from './art.js';
-import { G, $, clamp, damp, rand, shift, openLevel, openHub, startPlay, padKit, setTap, setHome, resume, Walker } from './engine.js';
+import { G, $, clamp, damp, rand, shift, openLevel, startPlay, padKit, setTap, setHome, resume, freeze, relabel, Walker } from './engine.js';
 import { Truck, Plumber } from './plumbing.js';
 import { Save } from './save.js';
 import { COLORS, nameOf, FAMILY } from './cast.js';
@@ -20,7 +20,7 @@ const ALLOWED = ['burst', 'pop', 'banner', 'stat', 'bar', 'flash', 'skyTint', 'm
 let T = null;        // { room, me, host, players, quit(), station() }
 let mates = new Map(), game = null, turn = 0, lend = null, since = 0;
 
-export const Team = { get room() { return T && T.room; }, get on() { return !!T; }, get host() { return !!T && T.host; }, get me() { return T ? T.me : ''; }, get mates() { return mates; }, get game() { return game; }, say: a => act(a), leave: () => T && T.quit() };
+export const Team = { get room() { return T && T.room; }, get on() { return !!T && !T.lone; }, get host() { return !!T && !T.lone && T.host; }, get me() { return T ? T.me : ''; }, get mates() { return mates; }, get game() { return game; }, say: a => act(a), leave: () => T && T.quit() };
 const others = () => Object.keys(T.players).filter(id => id !== T.me);
 
 /* ------------------------------ what everybody else looks like ------------------------------ */
@@ -67,6 +67,19 @@ function bye(id) { const m = mates.get(id); if (!m) return; mates.delete(id); if
 
 // The station hands over the room. first: 'town' or a level key. The host decides; guests call this when told to.
 export function begin(ctx, first) { T = ctx; mates = new Map(); game = null; lend = T.host ? null : lend; meet(); if (T.host) { if (first === 'town') home(); else play(find(first)); } }
+// Playing alone runs on the same rails, with nobody on the other end, so a friend can drop in at any moment.
+const NOBODY = { send() {}, stream() {}, clear: true, quiet: () => 0 };
+export function solo(L) { T = { lone: true, room: NOBODY, me: 'host', host: true, players: { host: { who: Save.who, form: Save.tiers(Save.who).form } } }; mates = new Map(); play(L); }
+export const rest = () => { if (T && T.lone) stop(); };
+// The first friend is here while I am in the middle of something: share it as it is.
+export function adopt(ctx) {
+  if (Team.on) return; const on = T && game && G.mode !== 'hub'; T = ctx; mates = new Map(); meet(); const L = window.WORLD.level;
+  if (on) Object.assign(L, { room: 'Town', quit: L.teamQuit, src: undefined }); else { game = null; if (L && L.plaza) Object.assign(L, townPlan()); } if (L) relabel();
+}
+// who the host is being right now
+export const starring = () => (T && game ? game.who : Save.who);
+// the host's menu stops the level for everybody
+export function pause(on) { if (Team.on && T.host && game) say({ k: 't.pause', on, who: T.players[T.me].who }); }
 export function stop() { if (!T) return; T = null; game = null; G.pals = []; setTap(null); mates = new Map(); }
 const find = key => [HOUSE, ...LEVELS, REUNION, COLISEUM].find(L => keyOf(L) === key);
 
@@ -74,11 +87,11 @@ const find = key => [HOUSE, ...LEVELS, REUNION, COLISEUM].find(L => keyOf(L) ===
 export function home(from) { if (!T.host) return; say({ k: 't.town', from: from || null, lend: Save.lend(), players: T.players }); toTown(from); }
 function toTown(from) { game = null; G.pals = []; setTap(null); setHome(null); openTown(from); }
 // what openTown adds when other phones are along
-export const townPlan = () => (T ? { room: T.host ? 'Station' : 'Leave', quit: () => (T.host ? T.station() : T.quit()), lend: T.host ? undefined : lend && { ...lend, up: { ...lend.up, [Save.who]: Save.tiers(Save.who) } } } : {});
+export const townPlan = () => (rest(), T ? { room: T.host ? 'Station' : 'Leave', quit: () => (T.host ? T.station() : T.quit()), lend: T.host ? undefined : lend && { ...lend, up: { ...lend.up, [Save.who]: Save.tiers(Save.who) } } } : {});
 
 export function join(id) {
   if (!T) return; meet(); say({ k: 't.team', players: T.players }); quiet(() => G.banner(`${nameOf(T.players[id].who)} is here!`)); Sfx.door();
-  if (game) { if (!game.side) addPal(id); say(game.ticket, id); } else say({ k: 't.town', from: null, lend: Save.lend(), players: T.players }, id);
+  if (game && G.mode !== 'over') { game.ticket.players = T.players; game.stat = game.bar = undefined; if (!game.side) addPal(id); say(game.ticket, id); } else say({ k: 't.town', from: null, lend: Save.lend(), players: T.players }, id);
 }
 export function drop(id) { if (!T) return; const p = mates.get(id); meet(); G.pals = G.pals.filter(q => q.id !== id); say({ k: 't.team', players: T.players }); if (p) quiet(() => G.banner(`${nameOf(p.who)} left`)); }
 // picked a different person in town
@@ -106,6 +119,7 @@ export function hear(id, m) {
     else if (m.k === 't.a' && game && m.n === game.n) { const p = G.pals.find(p => p.id === id); if (p) p.does(m); }
     return;
   }
+  if (m.k === 't.pause') { if (game) freeze(m.on === true && FAMILY.includes(m.who) ? nameOf(m.who) : ''); return; }
   if (m.k === 't.team') { T.players = people(m.players); meet(); }
   else if (m.k === 't.town') { lend = m.lend || lend; if (m.players) T.players = people(m.players); meet(); toTown(m.from); }
   else if (m.k === 't.level') { if (m.players) T.players = people(m.players); meet(); follow(m); }
@@ -138,22 +152,25 @@ function addPal(id) {
     },
   });
 }
+// how a level I host ends: alone it is an ordinary level
+const ways = (L, from) => { const teamQuit = () => home(from); return { teamQuit, ...(T.lone ? { src: L } : { room: 'Town', quit: teamQuit }), again: () => (Team.on ? play(L) : solo(L)) }; };
 function start(L, seed) {
   if (SIDE[keyOf(L)]) { beside(L, { n: ++turn, seed, who: L.id, lend: Save.lend() }); return; }
-  const n = ++turn, who = L === COLISEUM || L.any ? Save.who : L.id, rule = HELP[keyOf(L)], g = game = { n, rule, q: [], t: 0, solids: [], run: null, L };
+  const n = ++turn, who = L === COLISEUM || L.any ? Save.who : L.id, rule = HELP[keyOf(L)], g = game = { n, rule, q: [], t: 0, solids: [], run: null, L, who };
   g.ticket = { k: 't.level', n, key: keyOf(L), seed, who, lend: Save.lend(), players: T.players }; setTap(null); G.pals = []; for (const id of others()) addPal(id);
   say(g.ticket);
-  const plan = { ...L, id: who, seed, room: 'Town', quit: () => home(L === COLISEUM ? 'coliseum' : L === REUNION ? 'reunion' : L.id), again: () => play(L) };
+  const plan = { ...L, id: who, seed, ...ways(L, L === COLISEUM ? 'coliseum' : L === REUNION ? 'reunion' : L.id) };
   plan.build = G2 => { const r = L.build.call(plan, G2), up = r.update; r.update = (dt, t) => { up.call(r, dt, t); if (g.send && G.mode === 'play') hostStep(g, dt, t); }; return r; };
-  openLevel(plan); if (game !== g) return; $('resAgain').classList.remove('off'); g.run = window.WORLD.run; g.send = new Sender(G.scene);
+  openLevel(plan); if (game !== g) return; g.run = window.WORLD.run; g.send = new Sender(G.scene);
   g.list = rule.drive ? null : (G.walkers[0] || {}).solids;
   setTap((k, a) => {
-    if (hush) return; if (k === 'note') { say({ k: 't.note', n, a }); return; } if (k === 'end') { flush(g, { k: 't.end', n, w: a[0], text: a[1], fx: g.q.splice(0) }); return; }
+    if (hush || !others().length) return; if (k === 'note') { say({ k: 't.note', n, a }); return; } if (k === 'end') { flush(g, { k: 't.end', n, w: a[0], text: a[1], fx: g.q.splice(0) }); return; }
     if (k === 'stat' || k === 'bar') { const s = JSON.stringify(a); if (g[k] === s) return; g[k] = s; } if (k === 'skyTint') a = [a[0].isColor ? '#' + a[0].getHexString() : a[0]]; if (g.q.length < 70) g.q.push([k, a.map(v => (typeof v === 'number' ? r2(v) : v === undefined ? null : v)).map((v, i) => (v === null ? a[i] : v)).filter(v => v !== undefined)]);
   });
 }
 const flush = (g, m) => say(m);
 function hostStep(g, dt, t) {
+  if (!others().length) { stepMates(dt, t, g.rule); g.q.length = 0; return; }
   // somebody gone quiet can't be hit, and doesn't keep the team standing
   for (const p of G.pals) { if (performance.now() - (p.t0 || 0) > 3000) p.away = true; p.safe -= dt; p.wait -= dt; p.cheer -= dt; if (g.rule.near && (p.mode === WHEELS ? true : p.mode === FOOT && !p.away)) g.rule.near(g.run.state, p, dt); if (p.mode === FOOT && g.list) p.on = g.list.find(s => !s.off && Math.abs(s.y - p.y) < 0.3 && (s.r !== undefined ? Math.hypot(s.x - p.x, s.z - p.z) < s.r : Math.abs(s.x - p.x) < s.w / 2 && Math.abs(s.z - p.z) < s.d / 2)) || null; }
   stepMates(dt, t, g.rule); g.t += dt; if (G.mode !== 'play' || g.t < RATE || !T.room.clear) return; g.t = 0;
@@ -167,13 +184,15 @@ function hostStep(g, dt, t) {
 /* ------------------------------ side by side: every phone runs the level ------------------------------ */
 
 function beside(L, m) {
-  const host = T.host, key = keyOf(L), me = Save.who, g = game = { n: m.n, L, run: null };
-  const S = g.side = new Side({ n: m.n, host, me: T.me, tip: SIDE[key], players: () => T.players, say: (q, id) => say(q, id), stream: q => T.room.stream(q), clear: () => T.room.clear });
+  const host = T.host, key = keyOf(L), me = Save.who, g = game = { n: m.n, L, run: null, who: m.who };
+  // on everybody's screen the host is whoever this level is about
+  const star = { who: m.who, form: !!(((m.lend || {}).up || {})[m.who] || {}).form }, cast = () => (T.players.host ? { ...T.players, host: star } : T.players);
+  const S = g.side = new Side({ n: m.n, host, me: T.me, tip: SIDE[key], players: cast, say: (q, id) => say(q, id), stream: q => T.room.stream(q), clear: () => T.room.clear });
   // my own upgrades and looks, everything else as the host has it
   if (host) { g.ticket = { k: 't.level', n: m.n, key, seed: m.seed, who: m.who, lend: m.lend, players: T.players }; say(g.ticket); } const save = host ? m.lend : { ...m.lend, up: { ...(m.lend || {}).up, [me]: Save.tiers(me) } };
-  const plan = { ...L, id: host ? L.id : me, key, seed: m.seed, lend: save, side: S, room: host ? 'Town' : 'Leave', quit: host ? () => home(L.id) : () => { if (G.mode === 'over') toTown(); else T.quit(); }, again: host ? () => play(L) : undefined };
+  const plan = { ...L, id: host ? L.id : me, key, seed: m.seed, lend: save, side: S, ...(host ? ways(L, L.id) : { room: 'Leave', quit: () => { if (G.mode === 'over') toTown(); else T.quit(); }, again: undefined }) };
   setTap(null); G.pals = []; plan.build = G2 => { const r = L.build.call(plan, G2); S.attach(r); return r; };
-  openLevel(plan); if (game !== g) return; g.run = window.WORLD.run; if (host) { $('resAgain').classList.remove('off'); return; }
+  openLevel(plan); if (game !== g) return; g.run = window.WORLD.run; if (host) return;
   startPlay(); Voices.cast(me); G.banner(L.title); say({ k: 't.ready', n: m.n });
 }
 

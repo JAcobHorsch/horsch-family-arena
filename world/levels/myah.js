@@ -63,7 +63,7 @@ export default {
           const ex = b.x - o.x, ez = b.z - o.z, e = Math.hypot(ex, ez) || 1, R = b.r + o.r; if (e < R && Math.abs(b.y - o.y) < R) { b.x += ex / e * (R - e); b.z += ez / e * (R - e); const k = 3 + o.r * 2; b.vx += ex / e * k; b.vz += ez / e * k; if (bump <= 0) { bump = 0.5; Sfx.hit(); G.pop('Boing!', (b.x + o.x) / 2, R, (b.z + o.z) / 2, 26); } }
         },
         // what a friend rolls up helps your ball along too
-        on([k, i], m) { const q = items[i]; if (k !== 'i' || !q || !q.on) return; stickTo(q, m ? m.ball : { off: true }); n++; b.r = Math.cbrt(b.r ** 3 + q.r ** 3 * 0.24); if (q.k === 'van') { vanN++; G.banner('SPIN CYCLE!'); } },
+        on([k, i], m) { const q = items[i]; if (k !== 'i' || !q || !q.on) return; if (m) stickTo(q, m.ball); else { q.on = false; q.by = { off: true }; q.local = new THREE.Matrix4(); } n++; b.r = Math.cbrt(b.r ** 3 + q.r ** 3 * 0.24); if (q.k === 'van') { vanN++; G.banner('SPIN CYCLE!'); } },
         rise(a) { b.r = Math.max(b.r, a[3] * 0.9); b.x = a[0]; b.z = a[2] - a[3] - b.r - 0.5; b.vx = b.vz = 0; },
       },
       state: { b, items, get n() { return n; }, get time() { return time; } },

@@ -115,6 +115,10 @@ Each level shows its touch or keyboard controls before it starts. Controllers wo
   recording is just silent. To add or change lines, edit `voices.js`, then follow `tools/voices/record.py`
   (free VoxCPM2 model; the voices are invented from the descriptions in `cast.json`, nobody's real voice is copied)
 
+### Pause menu and adding players
+
+`world/pause.js` opens from the Menu button, Escape or Start. **Add player** opens a room (`Invite` in `station.js`) and shows its QR code; whoever scans it picks a face and drops into the level or town already on screen. To make that possible, solo levels run through `solo()` in `together.js`: the co-op code with nobody on the other end, until `adopt()` swaps in the real room. The host's menu pauses a level for everybody; a friend's menu, and town, keep going. Todd's House has its own page, so adding a player there starts the shared version from the beginning.
+
 ### Build number
 
 Raise it with every release, in `world/version.js` and on the title screen in `index.html`. The fire station refuses to mix phones with different builds.

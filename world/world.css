@@ -105,3 +105,11 @@ button:disabled { opacity:.5; cursor:default; }
 @media (max-width:420px) and (max-height:700px) { #station { gap:5px; } #stQr { width:128px !important; } #stWall p { font-size:14px; } #station .end { gap:5px; } #station .end button { min-height:44px; } }
 #gear .up small { display:block; } #gearNote:empty { display:none; } #build, #stBuild { color:#c9c0d8; font-size:12px; font-weight:700; white-space:nowrap; } #gearGo:disabled { opacity:.6; }
 @media (max-height:480px) { #gearRows { display:grid; grid-template-columns:1fr 1fr; gap:6px; } }
+/* pause menu */
+#pause { width:min(430px, calc(100vw - 24px)); bottom:auto; top:50%; transform:translate(-50%, -50%); } #pzMain { display:flex; flex-direction:column; gap:9px; min-width:0; } #pzWall { display:flex; align-items:center; gap:14px; }
+#pause button:not(.go) { min-height:48px; color:#fff; background:#33294e; border:2.5px solid rgba(255,255,255,.4); border-radius:13px; font-size:17px; } #pause #pzAdd { border-color:var(--gold); color:var(--gold); }
+.sheet #pzQr { width:min(44vw, 200px); height:auto; aspect-ratio:1; border:0; border-radius:10px; image-rendering:pixelated; } #pzCode { display:block; font-size:30px; letter-spacing:3px; color:var(--gold); }
+#pzFolk { display:flex; flex-wrap:wrap; gap:6px 14px; } #pzFolk span { display:flex; align-items:center; gap:7px; } .sheet #pzFolk canvas { width:40px; height:40px; }
+#stFaces span { display:none; } #stFaces.big { display:grid; grid-template-columns:repeat(auto-fill, minmax(66px, 1fr)); overflow:visible; } #stFaces.big button { width:auto; height:auto; padding:5px 2px; border-radius:13px; font-size:13px; } #stFaces.big canvas { width:48px; height:48px; display:block; margin:0 auto 2px; } #stFaces.big span { display:block; } #stFaces button:disabled { opacity:.3; }
+@media (max-height:480px) { #pause { display:flex; flex-direction:row; align-items:center; gap:18px; width:auto; max-width:calc(100vw - 20px); } #pause.off { display:none; } #pzMain { width:250px; gap:7px; } #pzWall { flex-direction:column; align-items:flex-start; width:230px; gap:6px; } .sheet #pzQr { width:min(52vh, 210px); } #pzCode { display:inline; font-size:22px; } #pause button:not(.go) { min-height:44px; } #stFaces.big { grid-column:2; grid-row:1 / 4; } }
+body:has(#pause:not(.off)) #pad { visibility:hidden; }

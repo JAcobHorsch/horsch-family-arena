@@ -6,7 +6,7 @@
 <meta name="claude:search" content="A drivable cartoon town and more than twenty small 3D games that run in the browser on a phone or computer, one for each member of a family. Players pick a character from a 3D line-up and play levels such as a giant smashing a candy city, a photo safari, a tower stacker, a flying mech shooter, driving a plumbing truck and fighting sewer monsters, tiny planets, pinball and jumping between moving trucks, earning up to three stars each.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a12">
-<link rel="stylesheet" href="world.css?v=6">
+<link rel="stylesheet" href="world.css?v=7">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -66,6 +66,12 @@
   <div class="row"><button id="shopPrev" aria-label="Previous person">&lsaquo;</button><canvas id="shopFace" width="180" height="180"></canvas><div class="grow"><h2 id="shopName"></h2><p id="shopBank"></p></div><button id="shopNext" aria-label="Next person">&rsaquo;</button></div>
   <div id="shopRows" class="rows"></div>
   <div class="row end"><button id="shopDone" class="go">Done</button></div>
+</div>
+
+<div id="pause" class="sheet off">
+  <div id="pzWall" class="off"><canvas id="pzQr" class="off"></canvas><div class="grow"><p id="pzNote"></p><p id="pzCodeBox">Code <b id="pzCode"></b></p></div></div>
+  <div id="pzMain"><h2 id="pzTitle"></h2><div id="pzFolk"></div>
+    <button id="pzGo" class="go">Resume</button><button id="pzAdd">Add player</button><button id="pzAlone">Play alone</button><button id="pzLeave"></button></div>
 </div>
 
 <div id="gear" class="sheet off">

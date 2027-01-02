@@ -8,8 +8,8 @@ import { COLORS, nameOf } from './cast.js';
 import { LEVELS, REUNION, COLISEUM } from './levels/index.js';
 import { openShop } from './shop.js';
 import { openParty } from './party.js';
-import { openStation } from './station.js';
-import { Team, townPlan, inTown, ask, swap, play } from './together.js';
+import { openStation, endRoom } from './station.js';
+import { Team, townPlan, inTown, ask, swap, play, solo } from './together.js';
 
 const TAU = Math.PI * 2, HALF = Math.PI / 2, ROADS = [-75, -25, 25, 75], EDGE = 88;
 export const REUNION_STARS = 20;
@@ -98,7 +98,7 @@ export const townSpot = () => spot;
 
 export function openTown(id) { openLevel({ ...TOWN, from: id, ...townPlan() }); }
 const TOWN = {
-  id: 'jacob', town: true, title: 'Horschville', kind: '', music: 'suburb-day', line: '', goal: '', tip: '', keysTip: '',
+  id: 'jacob', town: true, plaza: true, title: 'Horschville', kind: '', music: 'suburb-day', line: '', goal: '', tip: '', keysTip: '',
   controls: { stick: true, look: true, a: 'Jet', b: 'Hop out', c: 'Honk', keys: { a: ['Space'], b: ['KeyE', 'Enter', 'KeyJ'], c: ['KeyH', 'KeyK'] } },
   close() { resume(); },
   build() {
@@ -129,10 +129,10 @@ const TOWN = {
       if (p.id === 'shop') return openShop(who, () => openTown('shop'));
       if (Team.on && !Team.host) { spot = null; ask(p.id === 'coop' ? 'the fire station' : p.id === 'reunion' ? 'the reunion' : p.id === 'coliseum' ? 'the Coliseum' : p.id === 'party' ? 'Party Night' : `${nameOf(p.id)}'s place`); return; }
       if (p.id === 'party' && Team.on) { G.banner('One phone only'); return; }
-      if (p.id === 'party') return openParty(() => openTown('party'));
+      if (p.id === 'party') { endRoom(); return openParty(() => openTown('party')); }
       if (p.id === 'coop') return Team.on ? leave() : openStation(() => openTown('coop'));
-      if (p.id === 'reunion') { if (!open) { Sfx.denied(); G.banner(`${REUNION_STARS - stars} more stars`); return; } if (Team.on) return play(REUNION); setHome(() => openTown('reunion')); return openLevel(REUNION); }
-      if (p.id === 'coliseum') { if (Team.on) return play(COLISEUM); setHome(() => openTown('coliseum')); return openLevel({ ...COLISEUM, id: who }); }
+      if (p.id === 'reunion') { if (!open) { Sfx.denied(); G.banner(`${REUNION_STARS - stars} more stars`); return; } if (Team.on) return play(REUNION); setHome(() => openTown('reunion')); return solo(REUNION); }
+      if (p.id === 'coliseum') { if (Team.on) return play(COLISEUM); setHome(() => openTown('coliseum')); return solo(COLISEUM); }
       openDoor(p.id);
     }
     map.classList.remove('off'); drawMap();
@@ -176,7 +176,7 @@ const pickLine = id => LINES[id];
 const starHtml = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
 function openDoor(id) {
   $('doorName').textContent = nameOf(id); drawFace($('doorFace'), id, 'smug', 1);
-  $('doorRows').replaceChildren(...LEVELS.filter(L => L.id === id).map(L => { const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('small'), s = document.createElement('div'); b.className = 'pick'; t.textContent = L.title; k.textContent = L.kind; t.append(k); s.className = 'stars'; s.innerHTML = starHtml(Save.best(L.key || L.id)); b.append(t, s); b.addEventListener('click', () => { if (Team.on) { play(L); return; } if (L.page) { location.href = L.page; return; } setHome(() => openTown(id)); openLevel(L); }); return b; }));
+  $('doorRows').replaceChildren(...LEVELS.filter(L => L.id === id).map(L => { const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('small'), s = document.createElement('div'); b.className = 'pick'; t.textContent = L.title; k.textContent = L.kind; t.append(k); s.className = 'stars'; s.innerHTML = starHtml(Save.best(L.key || L.id)); b.append(t, s); b.addEventListener('click', () => { if (Team.on) { play(L); return; } if (L.page) { location.href = L.page; return; } setHome(() => openTown(id)); solo(L); }); return b; }));
   $('doorPlay').classList.toggle('off', Save.who === id); $('doorPlay').onclick = () => { Save.who = id; swap(id); openTown(id); };
   $('doorUp').onclick = () => openShop(id, () => openTown(id)); openSheet('door');
 }

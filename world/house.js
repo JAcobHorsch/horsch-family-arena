@@ -333,6 +333,8 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'Escape' && mode !== 'title') return pause(!paused);
+  if (paused) return;
   if (mode === 'title') { if (e.code === 'Enter' && document.activeElement === document.body) begin(); return; }
   if (talk) { if (/Space|Enter|KeyE|KeyJ/.test(e.code)) advance(); return; }
   keys[e.code] = true;
@@ -649,7 +651,7 @@ function stepRoam(dt) {                // after the job is done, the woods keep 
 
 /* ------------------------------ loop ------------------------------ */
 
-let last = 0, clock = 0, slow = 0, frames = 0, span = 0;
+let paused = false, last = 0, clock = 0, slow = 0, frames = 0, span = 0;
 function tick(dt) {
   clock += dt;
   let d = dt;
@@ -676,7 +678,7 @@ function frame(ms) {
     span += raw;
     if (++frames === 50) { slow = span / 50 > 0.025 ? slow + 1 : 0; frames = span = 0; if (slow >= 2 && dpr > 1) { dpr = Math.max(1, dpr - 0.35); slow = 0; resize(); } }
   }
-  tick(clamp(raw, 0.001, 0.04));
+  if (!paused) tick(clamp(raw, 0.001, 0.04));
   renderer.render(scene, camera);
 }
 
@@ -688,6 +690,11 @@ function begin() {
   banner("Todd's house");
 }
 $('play').addEventListener('click', () => { begin(); Voices.cast('todd'); Voices.react('todd', 'pick'); });
+function pause(on) { paused = on; releaseAll(); $('pause').classList.toggle('off', !on); }
+$('menu').addEventListener('click', () => pause(true)); $('pzGo').addEventListener('click', () => pause(false));
+$('pzLeave').addEventListener('click', () => { location.href = 'index.html#levels'; });
+// friends play the version of this level that phones can share
+$('pzAdd').addEventListener('click', () => { location.href = 'index.html?add=todd-house'; });
 let muted = false;
 for (const k in Sfx) { const play = Sfx[k]; Sfx[k] = v => { if (!muted) play(v); }; }
 $('mute').addEventListener('click', () => {

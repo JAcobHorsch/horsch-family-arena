@@ -49,7 +49,7 @@ export class Side {
   }
   // the level says somebody won, lost or ran dry
   judge(n, text, extra, spent) {
-    if (this.held || this.out > 0) return true; if (extra) this.extra = extra; const S = this.s;
+    if (this.held || this.out > 0) return true; if (!this.ids.length) { this.over = true; return false; } if (extra) this.extra = extra; const S = this.s;
     if (S.timed || (n && !spent && !S.race)) { this.held = true; this.look(); this.tell({ k: 't.sd', n: this.n, w: n, text, all: true }); return true; }
     if (n && !spent) { this.held = true; G.banner('You made it!'); } else { this.out = OUT; G.banner('Hold on!'); }
     this.look(); this.tell({ k: 't.sd', n: this.n, w: n, text, fin: this.held }); return true;
@@ -71,7 +71,7 @@ export class Side {
       const from = this.host ? id : String(m.id), list = (Array.isArray(m.e) ? m.e : []).slice(0, 200).filter(Array.isArray); for (const e of list) this.copy(e, from);
       if (this.host) { for (const e of list) this.log.push([id, e]); for (const o of this.ids) if (o !== id) this.say({ k: 't.se', n: this.n, id, e: list }, o); }
     } else if (m.k === 't.sl') {         // joined halfway: everything that already happened
-      G.hush = true; try { for (const [who, e] of m.log || []) if (Array.isArray(e)) this.copy(e, String(who)); } finally { G.hush = false; } this.late = !!m.late;
+      this.friends(0, 0); G.hush = true; try { for (const [who, e] of m.log || []) if (Array.isArray(e)) this.copy(e, String(who)); } finally { G.hush = false; } this.late = !!m.late;
     } else if (m.k === 't.sd' && this.host) {
       if (m.w === -1) { this.done.delete(id); return; } const n = clamp(m.w | 0, 0, 3), text = String(m.text).slice(0, 400);
       if (m.all) return this.finish(n, text); this.done.set(id, { n, text, fin: !!m.fin }); if (m.fin && this.left < 0) this.left = this.s.race; 
@@ -84,6 +84,8 @@ export class Side {
 
   step(dt, t, play) {
     const S = this.s, tip = $('tip'); let say = '';
+    // nobody else here (yet): the level as it always was, but remember what happens for whoever drops in
+    if (!this.ids.length && !this.held && this.out <= 0) { play(); this.friends(dt, t); this.flush(); this.hint = 9; return; }
     if (!this.got) { if (tip.textContent !== 'Waiting for the host to start') tip.textContent = 'Waiting for the host to start'; return; }
     if (this.late !== undefined) { const m = this.up[0]; if (this.late && m) { S.rise([...m.at], true); this.late = undefined; } else if (!this.late) this.late = undefined; }
     if (this.held || this.out > 0) {
