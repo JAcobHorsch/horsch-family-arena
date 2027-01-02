@@ -12,6 +12,10 @@ const best = read(KEY) || {};
 const bank = read(BANK) || { stars: Object.values(best).reduce((a, b) => a + (b | 0), 0), up: {}, found: [] };
 bank.up = bank.up || {}; bank.found = bank.found || [];
 
+export const worn = u => (u.form ? 1 : 0) + ((u.weapon | 0) << 1) + ((u.armor | 0) << 4);
+// the same number from another phone
+export const lookOf = v => (Number.isInteger(v) && v >= 0 && v < 128 ? v : 0);
+
 // While a level is being built with other phones, levels and looks come from the host's save.
 let lent = null;
 const own = key => Math.max(0, Math.min(3, best[key] | 0));
@@ -36,6 +40,8 @@ export const Save = {
   found: i => bank.found.includes(i),
   find(i) { if (Save.found(i)) return; bank.found.push(i); Save.give(1); },
   tiers: id => ({ weapon: 0, armor: 0, ranged: 0, ability: 0, form: false, ...((lent ? lent.up || {} : bank.up)[id]) }),
+  // what Person draws: the final form, or the weapon and armor bought so far, as one number
+  look: id => worn(Save.tiers(id)),
   maxed: id => TRACKS.every(t => Save.tiers(id)[t] >= MAX),
   cost: (id, t) => (t === 'form' ? FORM_COST : COSTS[Save.tiers(id)[t]]),
   buy(id, t) {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Mold, Person } from './art.js';
 import { G, $, rand, drawFace, openLevel, openScene, openSheet, startPlay, setHome } from './engine.js';
 import { Truck } from './plumbing.js';
-import { Save } from './save.js';
+import { Save, lookOf } from './save.js';
 import { BUILD } from './version.js';
 import { FAMILY, COLORS, nameOf } from './cast.js';
 import { COOP } from './levels/index.js';
@@ -26,7 +26,7 @@ const old = v => `One phone has an older version of the game (this one is build 
 function warn(v) { note = old(v); draw(); if (G.mode === 'play') G.banner('A friend needs to refresh'); }
 let room = null, exit = null, note = '', me = 'host', playing = false, crew = null, shown = '', taken = null, watch = () => {};
 let players = {}, seats = Array(SEATS).fill(null);
-const form = id => !!Save.tiers(id).form;
+const form = id => Save.look(id);
 
 /* ------------------------------ the garage ------------------------------ */
 
@@ -74,7 +74,7 @@ function lobby() { stop(); crew = null; setCrew(null); openScene(SET); openSheet
 // out in town or in a level rather than standing in here
 const away = () => $('station').classList.contains('off');
 const used = () => [...Object.values(players).map(q => q.who), ...(away() ? [starring()] : [])];
-const person = m => ({ who: FAMILY.includes(m.who) ? m.who : 'jacob', form: m.form === true });
+const person = m => ({ who: FAMILY.includes(m.who) ? m.who : 'jacob', form: lookOf(m.form) });
 function share() { for (const id of Object.keys(players)) if (id !== me) room.send({ k: 'lobby', you: id, players, seats, playing, v: BUILD }, id); draw(); }
 function sit(id, n) { if (playing || !Number.isInteger(n) || n < 0 || n >= SEATS || seats[n] === id || !players[id]) return; seats[seats.indexOf(id)] = seats[n]; seats[n] = id; share(); }
 const HOST = {
@@ -88,7 +88,7 @@ const HOST = {
   },
   data(id, m) {
     if (m.k === 'hi') {
-      if (players[id]) return; if (m.v !== BUILD) { room.send({ k: 'old', v: BUILD }, id); warn(m.v); return; } const p = person(m), gone = used(); if (gone.includes(p.who)) { p.who = FAMILY.find(f => !gone.includes(f)); p.form = false; }
+      if (players[id]) return; if (m.v !== BUILD) { room.send({ k: 'old', v: BUILD }, id); warn(m.v); return; } const p = person(m), gone = used(); if (gone.includes(p.who)) { p.who = FAMILY.find(f => !gone.includes(f)); p.form = 0; }
       const n = seats.indexOf(null); if (n < 0) return; players[id] = p; seats[n] = id; Sfx.door();
       // the host is out playing, not at the station: share whatever is going on right there
       if (!Team.on && !crew && away()) { players.host = { who: Save.who, form: form(Save.who) }; adopt(party()); }

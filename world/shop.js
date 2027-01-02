@@ -1,28 +1,11 @@
 // Spend stars on upgrades. Tracks, tier names and final forms are the arena's; what each one does here is below.
-import { $, G, drawFace, openSheet } from './engine.js';
-import { Save, TRACKS, MAX, FORM_COST } from './save.js';
+import { $, G, openSheet } from './engine.js';
+import { portrait } from './portrait.js';
+import { Save, TRACKS, MAX, FORM_COST, worn } from './save.js';
 import { FAMILY, arena, nameOf } from './cast.js';
 
-// [weapon, armor, ranged, ability]
-const DOES = {
-  todd: ['Bigger, harder smashes', 'Sugar lasts longer, more health at the house', 'Needles reach farther', 'Needles cost less sugar'],
-  sonya: ['Grab books from farther away', 'Faster feet', 'Higher jumps', 'Floats down more slowly'],
-  jordan: ['Quicker shutter', 'The safari ride goes slower', 'More film', 'Every photo scores more'],
-  jerod: ['Easier perfect layers', 'Lose less off a bad layer', 'Layers slide slower', 'Power Gulp adds more width'],
-  jacob: ['Plunger hits harder', 'More health', 'Harder spikes, wider wrench grab', 'Spike recharges faster, longer pipe boosts'],
-  samantha: ['Squawk shoves chickens farther', 'More time', 'Wider squawk', 'Squawk recharges faster'],
-  cassandra: ['Grab ingredients from farther away', 'Crashes cost fewer giggles', 'Brooks flies faster', 'Giggles last longer'],
-  erika: ['Stronger clench', 'Urgency builds slower', 'Runs faster', 'More time between gurgles'],
-  levi: ['More points per pin', 'More time', 'Higher top speed', 'Nitro lasts longer'],
-  ronathon: ['Shouts shove harder', 'Extra wallets', 'Shouts reach farther', 'Shouts recharge faster'],
-  tim: ['Water puts out fires faster', 'The street burns slower', 'The hose reaches farther', 'The big blast costs less'],
-  myah: ['Laundry ball grows faster', 'More time', 'Rolls faster', 'Dash recharges faster'],
-  isla: ['Flex reaches farther', 'Extra hearts', 'Crawls faster', 'Flex recharges faster'],
-  hayes: ['Stronger lasers', 'Tougher cardboard', 'Fires faster', 'Missiles reload faster'],
-  addi: ['Tricks earn more crystals', 'The avalanche is slower', 'Grab crystals from farther away', 'Frost lasts longer'],
-  brooks: ['Every hit scores more', 'Longer ball saver', 'Bigger Tornado Mode bonus', 'Longer Tornado Mode'],
-  dayne: ['Jumps higher', 'More falls allowed', 'Shrugs off hits', 'Better steering in the air'],
-};
+// weapon, armor, ranged, ability: every mission puts these to use in its own way
+const DOES = ['More power in every mission', 'Tougher: more time, health or room for mistakes', 'More reach, range or speed', 'Special moves last longer or recharge faster'];
 let at = 0, done = null;
 // a plain row with a price, for the Coliseum's gear
 export function upRow({ label, does, cost, maxed, off, go }) {
@@ -33,8 +16,10 @@ export function upRow({ label, does, cost, maxed, off, go }) {
 function draw() {
   const id = FAMILY[at], c = arena(id), u = Save.tiers(id), full = Save.maxed(id);
   $('shopName').textContent = nameOf(id); $('shopBank').textContent = `${Save.bank} star${Save.bank === 1 ? '' : 's'} to spend`;
-  drawFace($('shopFace'), id, u.form ? 'smug' : 'determined', 1);
-  const rows = TRACKS.map((t, i) => row(trackMeta(c, t).label, trackMeta(c, t).tiers[Math.min(u[t], MAX - 1)], DOES[id][i], u[t], Save.cost(id, t), u[t] >= MAX, () => buy(id, t)));
+  portrait($('shopFace'), id, Save.look(id));
+  const rows = TRACKS.map((t, i) => row(trackMeta(c, t).label, trackMeta(c, t).tiers[Math.min(u[t], MAX - 1)], DOES[i], u[t], Save.cost(id, t), u[t] >= MAX, () => buy(id, t)));
+  // what the next weapon and armor look like
+  rows.slice(0, 2).forEach((r, i) => { const cv = document.createElement('canvas'), n = Math.min(MAX, u[TRACKS[i]] + 1); cv.width = cv.height = 150; portrait(cv, id, worn(i ? { armor: n } : { weapon: n }), i ? 'all' : 'weapon', '#241c38'); r.prepend(cv); });
   const f = row(`Final form: ${c.finalForm.name}`, full || u.form ? c.finalForm.desc : 'Max out all four upgrades to unlock this.', id === 'erika' ? 'Boosts all four upgrades by one. Technically.' : 'Transforms the 3D model and boosts all four upgrades by two', u.form ? MAX : -1, FORM_COST, u.form, () => buy(id, 'form'), !full);
   f.className = 'up form'; $('shopRows').replaceChildren(...rows, f);
 }
@@ -47,7 +32,7 @@ function row(label, tier, does, n, cost, maxed, go, locked) {
 function buy(id, t) {
   if (!Save.buy(id, t)) { Sfx.denied(); return; }
   if (t === 'form') { Sfx.ascend(); MUSIC.sting('triumph'); setTimeout(() => Voices.react(id, 'form'), 900); reveal(id); return; }
-  Sfx.buy(); draw();
+  Sfx.buy(); draw(); if (t === 'weapon' || t === 'armor') { const f = $('shopFace'); f.classList.remove('new'); void f.offsetWidth; f.classList.add('new'); }
 }
 let reveal = () => {};
 export function onForm(f) { reveal = f; }

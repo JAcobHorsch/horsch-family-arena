@@ -3,6 +3,7 @@
 // Models face +Z; the character's right hand is on -X.
 import * as THREE from 'three';
 import { dressForm } from './forms.js';
+import { ARMOR, WEAPON } from './outfit.js';
 
 const INK = '#14101a';
 
@@ -13,6 +14,11 @@ ramp.needsUpdate = true;
 export const matToon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
 export const matWorld = new THREE.MeshLambertMaterial({ vertexColors: true });
 export const matFacet = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+// a soft halo that fades out towards its edge
+const matGlow = new THREE.ShaderMaterial({ vertexColors: true, transparent: true, depthWrite: false,
+  vertexShader: 'varying vec3 c; varying float k; void main() { c = color; vec4 p = modelViewMatrix * vec4(position, 1.0); k = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
+  fragmentShader: 'varying vec3 c; varying float k; void main() { gl_FragColor = vec4(c, k * k * k * 0.5); \n#include <colorspace_fragment>\n }' });
 
 // Comic ink line: the same geometry drawn inside-out and pushed along its normals.
 export const matInk = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
@@ -43,8 +49,9 @@ export class Mold {
     }
     return this;
   }
+  take(m) { for (const k of ['pos', 'nor', 'col', 'uv']) for (const v of m[k]) this[k].push(v); return this; }
   box(x, y, z, w, h, d, color, o) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, o); }
-  ball(x, y, z, r, color, o) { return this.add(new THREE.SphereGeometry(r, 16, 12), color, x, y, z, o); }
+  ball(x, y, z, r, color, o) { return this.add(new THREE.SphereGeometry(r, r < 0.06 ? 10 : 16, r < 0.06 ? 8 : 12), color, x, y, z, o); }
   rod(x, y, z, r0, r1, h, color, o) { return this.add(new THREE.CylinderGeometry(r0, r1, h, 12), color, x, y, z, o); }
   cone(x, y, z, r, h, color, o) { return this.add(new THREE.ConeGeometry(r, h, 7), color, x, y, z, o); }
   pill(x, y, z, r, len, color, o) { return this.add(new THREE.CapsuleGeometry(r, len, 5, 12), color, x, y, z, o); }
@@ -168,9 +175,14 @@ function headMold(L) {
 }
 
 export class Person {
-  constructor(look, form) {
-    const L = form && FORM_LOOK[look] ? FORM_LOOK[look](LOOKS[look]) : LOOKS[look];
-    this.id = look; this.form = !!form;
+  // worn: what Save.look(id) says they have bought, or true for just the final form
+  constructor(look, worn) {
+    const form = worn === true || !!(worn & 1), gun = form ? 0 : Math.min(5, (worn >> 1) & 7), suit = form ? 0 : Math.min(5, (worn >> 4) & 7);
+    let L = form && FORM_LOOK[look] ? FORM_LOOK[look](LOOKS[look]) : LOOKS[look];
+    const B = {}, held = new Mold(), glow = new Mold(); for (const k of ['torso', 'head', 'hips', 'upper', 'fore', 'thigh', 'shin']) B[k] = new Mold();
+    if (suit) L = { ...L, ...ARMOR[look][suit - 1](B, L) };
+    if (gun) WEAPON[look][gun - 1](held, B, glow);
+    this.id = look; this.form = form;
     this.root = new THREE.Group();
     this.size = L.x.kid || 1;   // kids are shorter with bigger heads; root stays unscaled for the caller
     const rig = this.rig = new THREE.Group();
@@ -178,7 +190,7 @@ export class Person {
     this.phase = 0;
 
     this.hips = joint(rig, 0, 0.84, 0, new Mold()
-      .pill(0, 0.02, 0, 0.135, 0.1, L.pants, { rz: Math.PI / 2, s: [1, 1, 0.9] }).geometry());
+      .pill(0, 0.02, 0, 0.135, 0.1, L.pants, { rz: Math.PI / 2, s: [1, 1, 0.9] }).take(B.hips).geometry());
 
     const t = new Mold();
     t.ball(0, 0.36, 0, 0.25, L.shirt, { s: [1.02, 0.95, 0.72] });
@@ -197,18 +209,18 @@ export class Person {
     if (L.x.apron) t.box(0, 0.25, 0.172, 0.26, 0.34, 0.02, '#fffaf0').box(0, 0, 0.17, 0.32, 0.26, 0.02, '#fffaf0');
     if (L.x.overalls) { t.box(0, 0.24, 0.165, 0.26, 0.24, 0.03, L.pants); for (const s of [-1, 1]) t.box(s * 0.1, 0.42, 0.15, 0.05, 0.24, 0.03, L.pants, { rx: -0.25 }).ball(s * 0.1, 0.35, 0.18, 0.02, '#ffd24a'); }
     if (L.x.gown) t.add(new THREE.CylinderGeometry(0.17, 0.46, 0.68, 14), '#bfeaff', 0, -0.28, 0).add(new THREE.TorusGeometry(0.45, 0.03, 6, 20), '#ffffff', 0, -0.6, 0, { rx: Math.PI / 2 });
-    this.torso = joint(this.hips, 0, 0.06, 0, t.geometry());
+    this.torso = joint(this.hips, 0, 0.06, 0, t.take(B.torso).geometry());
     this.torso.scale.x = this.torso.scale.z = L.x.wide || (L.x.lady ? 0.86 : 1);
-    this.head = joint(this.torso, 0, 0.62, 0.01, headMold(L).geometry());
+    this.head = joint(this.torso, 0, 0.62, 0.01, headMold(L).take(B.head).geometry());
     if (L.x.kid) this.head.scale.setScalar(1.45);
     if (L.x.lady) this.head.scale.set(1 / 0.86, 1, 1 / 0.86).multiplyScalar(L.x.kid ? 1.4 : 1);
-    if (L.x.cape) this.cape = joint(this.torso, 0, 0.5, -0.17, new Mold().box(0, -0.36, 0, 0.46, 0.75, 0.025, L.x.cape).geometry());
+    if (L.cape || L.x.cape) this.cape = joint(this.torso, 0, 0.5, -0.17, new Mold().box(0, -0.36, 0, 0.46, 0.75, 0.025, L.cape || L.x.cape).geometry());
 
-    const upper = new Mold().ball(0, 0, 0, 0.1, L.shirt).pill(0, -0.12, 0, 0.078, 0.14, L.shirt).geometry();
-    const fore = new Mold().pill(0, -0.12, 0, 0.06, 0.17, L.skin).ball(0, -0.27, 0.01, 0.078, L.skin).geometry();
-    const thigh = new Mold().pill(0, -0.18, 0, 0.098, 0.22, L.pants).geometry();
+    const upper = new Mold().ball(0, 0, 0, 0.1, L.shirt).pill(0, -0.12, 0, 0.078, 0.14, L.shirt).take(B.upper).geometry();
+    const fore = new Mold().pill(0, -0.12, 0, L.sleeve ? 0.068 : 0.06, 0.17, L.sleeve || L.skin).ball(0, -0.27, 0.01, 0.078, L.glove || L.skin).take(B.fore).geometry();
+    const thigh = new Mold().pill(0, -0.18, 0, 0.098, 0.22, L.pants).take(B.thigh).geometry();
     const shin = new Mold().pill(0, -0.15, 0, 0.08, 0.2, L.pants)
-      .ball(0, -0.36, 0.05, 0.1, L.boot, { s: [0.95, 0.72, 1.6] }).geometry();
+      .ball(0, -0.36, 0.05, 0.1, L.boot, { s: [0.95, 0.72, 1.6] }).take(B.shin).geometry();
     this.armR = joint(this.torso, -0.29, 0.44, 0, upper);
     this.armL = joint(this.torso, 0.29, 0.44, 0, upper);
     this.foreR = joint(this.armR, 0, -0.25, 0, fore);
@@ -218,7 +230,10 @@ export class Person {
     this.shinR = joint(this.legR, 0, -0.38, 0, shin);
     this.shinL = joint(this.legL, 0, -0.38, 0, shin);
 
-    if (L.x.tools) {
+    if (held.pos.length) {
+      this.tool = joint(this.foreR, 0, -0.27, 0.02, held.geometry());
+      if (glow.pos.length) { const m = new THREE.Mesh(glow.geometry(), matGlow); m.renderOrder = 2; this.tool.add(m); }
+    } else if (L.x.tools) {
       this.tool = joint(this.foreR, 0, -0.27, 0.02, new Mold()
         .rod(0, 0.28, 0, 0.026, 0.026, 0.8, '#c98d48')
         .rod(0, 0.7, 0, 0.05, 0.05, 0.07, '#7e2a22')

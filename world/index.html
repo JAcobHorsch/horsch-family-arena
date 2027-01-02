@@ -6,7 +6,7 @@
 <meta name="claude:search" content="A drivable cartoon town and more than twenty small 3D games that run in the browser on a phone or computer, one for each member of a family. Players pick a character from a 3D line-up and play levels such as a giant smashing a candy city, a photo safari, a tower stacker, a flying mech shooter, driving a plumbing truck and fighting sewer monsters, tiny planets, pinball and jumping between moving trucks, earning up to three stars each.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0a12">
-<link rel="stylesheet" href="world.css?v=7">
+<link rel="stylesheet" href="world.css?v=8">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -57,13 +57,13 @@
   <div class="row end"><button id="resHub">Levels</button><button id="resAgain">Again</button><button id="resNext" class="go">Next</button></div>
 </div>
 <div id="door" class="sheet off">
-  <div class="row"><canvas id="doorFace" width="180" height="180"></canvas><h2 id="doorName"></h2></div>
+  <div class="row"><canvas id="doorFace" width="180" height="180"></canvas><div class="grow"><h2 id="doorName"></h2><p id="doorStep" class="gold"></p></div></div>
   <div id="doorRows" class="rows"></div>
   <div class="row end"><button id="doorBack">Back</button><button id="doorPlay">Drive as me</button><button id="doorUp" class="go">Upgrades</button></div>
 </div>
 
 <div id="shop" class="sheet off">
-  <div class="row"><button id="shopPrev" aria-label="Previous person">&lsaquo;</button><canvas id="shopFace" width="180" height="180"></canvas><div class="grow"><h2 id="shopName"></h2><p id="shopBank"></p></div><button id="shopNext" aria-label="Next person">&rsaquo;</button></div>
+  <div class="row"><button id="shopPrev" aria-label="Previous person">&lsaquo;</button><canvas id="shopFace" width="240" height="300"></canvas><div class="grow"><h2 id="shopName"></h2><p id="shopBank"></p></div><button id="shopNext" aria-label="Next person">&rsaquo;</button></div>
   <div id="shopRows" class="rows"></div>
   <div class="row end"><button id="shopDone" class="go">Done</button></div>
 </div>

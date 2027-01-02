@@ -113,3 +113,13 @@ button:disabled { opacity:.5; cursor:default; }
 #stFaces span { display:none; } #stFaces.big { display:grid; grid-template-columns:repeat(auto-fill, minmax(66px, 1fr)); overflow:visible; } #stFaces.big button { width:auto; height:auto; padding:5px 2px; border-radius:13px; font-size:13px; } #stFaces.big canvas { width:48px; height:48px; display:block; margin:0 auto 2px; } #stFaces.big span { display:block; } #stFaces button:disabled { opacity:.3; }
 @media (max-height:480px) { #pause { display:flex; flex-direction:row; align-items:center; gap:18px; width:auto; max-width:calc(100vw - 20px); } #pause.off { display:none; } #pzMain { width:250px; gap:7px; } #pzWall { flex-direction:column; align-items:flex-start; width:230px; gap:6px; } .sheet #pzQr { width:min(52vh, 210px); } #pzCode { display:inline; font-size:22px; } #pause button:not(.go) { min-height:44px; } #stFaces.big { grid-column:2; grid-row:1 / 4; } }
 body:has(#pause:not(.off)) #pad { visibility:hidden; }
+
+/* what you are about to buy, and what you have on */
+.up canvas { flex:none; width:58px; height:58px; margin-left:-4px; border-radius:10px; } .up canvas + div { flex:1; min-width:0; }
+#shop #shopFace { width:84px; height:105px; border-radius:12px; } #shopFace.new { animation:newlook .5s; } @keyframes newlook { 40% { transform:scale(1.25) rotate(-4deg); } }
+@media (max-height:480px) { #shop #shopFace { width:58px; height:72px; } .up canvas { width:48px; height:48px; } } @media (prefers-reduced-motion:reduce) { #shopFace.new { animation:none; } }
+/* sideways phones: the faces along the bottom stay whole */
+@media (max-height:480px) { #strip { flex:none; } #strip button { display:block; } #pickCard { gap:0; } #pickCard .stars { font-size:19px; margin-top:0; } #pickName { font-size:28px !important; } #pickCard button.go { min-height:44px; font-size:18px; } #pickLevel { font-size:17px; } }
+#hub header { position:relative; } #build { position:absolute; left:var(--l); top:calc(var(--t) + 32px); } #hub header h1 { grid-column:2; grid-row:1; } #hub #total { grid-column:3; grid-row:1; }
+@media (max-height:480px) { #hub h1 { font-size:28px; } #strip .stars { display:none; } #strip button { padding-bottom:6px; } #hub:not(.off) ~ #mute { left:auto; right:var(--r); top:calc(var(--t) + 40px); } }
+@media (max-height:480px) { #doorRows { display:grid; grid-template-columns:1fr 1fr; gap:6px; } }

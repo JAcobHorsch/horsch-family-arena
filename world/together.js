@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Mold, Person, matWorld } from './art.js';
 import { G, $, clamp, damp, rand, shift, openLevel, startPlay, padKit, setTap, setHome, resume, freeze, relabel, Walker } from './engine.js';
 import { Truck, Plumber } from './plumbing.js';
-import { Save } from './save.js';
+import { Save, lookOf, worn } from './save.js';
 import { COLORS, nameOf, FAMILY } from './cast.js';
 import { LEVELS, REUNION, COLISEUM } from './levels/index.js';
 import { Sender, Receiver } from './mirror.js';
@@ -69,7 +69,7 @@ function bye(id) { const m = mates.get(id); if (!m) return; mates.delete(id); if
 export function begin(ctx, first) { T = ctx; mates = new Map(); game = null; lend = T.host ? null : lend; meet(); if (T.host) { if (first === 'town') home(); else play(find(first)); } }
 // Playing alone runs on the same rails, with nobody on the other end, so a friend can drop in at any moment.
 const NOBODY = { send() {}, stream() {}, clear: true, quiet: () => 0 };
-export function solo(L) { T = { lone: true, room: NOBODY, me: 'host', host: true, players: { host: { who: Save.who, form: Save.tiers(Save.who).form } } }; mates = new Map(); play(L); }
+export function solo(L) { T = { lone: true, room: NOBODY, me: 'host', host: true, players: { host: { who: Save.who, form: Save.look(Save.who) } } }; mates = new Map(); play(L); }
 export const rest = () => { if (T && T.lone) stop(); };
 // The first friend is here while I am in the middle of something: share it as it is.
 export function adopt(ctx) {
@@ -95,7 +95,7 @@ export function join(id) {
 }
 export function drop(id) { if (!T) return; const p = mates.get(id); meet(); G.pals = G.pals.filter(q => q.id !== id); say({ k: 't.team', players: T.players }); if (p) quiet(() => G.banner(`${nameOf(p.who)} left`)); }
 // picked a different person in town
-export function swap(who) { if (!T) return; const p = { who, form: Save.tiers(who).form }; if (T.host) { T.players[T.me] = p; say({ k: 't.team', players: T.players }); } else say({ k: 't.who', ...p }); }
+export function swap(who) { if (!T) return; const p = { who, form: Save.look(who) }; if (T.host) { T.players[T.me] = p; say({ k: 't.team', players: T.players }); } else say({ k: 't.who', ...p }); }
 
 // town: each phone moves itself and tells the others. a = [mode, x, y, z, yaw, speed, steer or air, jet or swing]
 export function inTown(dt, t, a) { if (!T) return; tell(dt, a); stepMates(dt, t); }
@@ -103,7 +103,7 @@ function tell(dt, a) { if ((since += dt) < 1 / 12 || !T.room.clear) return; sinc
 // a guest is at a door: only the host can open levels
 export function ask(what) { Sfx.coin(); if (!T.host) { say({ k: 't.ask', what }); G.pop('Asked the host', G.focus.x, 4, G.focus.z, 30, '#ffd24a'); } }
 
-const people = m => { const o = {}; for (const [id, p] of Object.entries(m || {}).slice(0, 4)) if (p && FAMILY.includes(p.who)) o[id] = { who: p.who, form: p.form === true }; return o; };
+const people = m => { const o = {}; for (const [id, p] of Object.entries(m || {}).slice(0, 4)) if (p && FAMILY.includes(p.who)) o[id] = { who: p.who, form: lookOf(p.form) }; return o; };
 export function hear(id, m) {
   if (!T || typeof m.k !== 'string') return; const S = game && game.side;
   if (S && m.n === game.n && (m.k.startsWith('t.s') || m.k === 't.end')) { S.hear(id, m); return; }
@@ -186,7 +186,7 @@ function hostStep(g, dt, t) {
 function beside(L, m) {
   const host = T.host, key = keyOf(L), me = Save.who, g = game = { n: m.n, L, run: null, who: m.who };
   // on everybody's screen the host is whoever this level is about
-  const star = { who: m.who, form: !!(((m.lend || {}).up || {})[m.who] || {}).form }, cast = () => (T.players.host ? { ...T.players, host: star } : T.players);
+  const star = { who: m.who, form: lookOf(worn(((m.lend || {}).up || {})[m.who] || {})) }, cast = () => (T.players.host ? { ...T.players, host: star } : T.players);
   const S = g.side = new Side({ n: m.n, host, me: T.me, tip: SIDE[key], players: cast, say: (q, id) => say(q, id), stream: q => T.room.stream(q), clear: () => T.room.clear });
   // my own upgrades and looks, everything else as the host has it
   if (host) { g.ticket = { k: 't.level', n: m.n, key, seed: m.seed, who: m.who, lend: m.lend, players: T.players }; say(g.ticket); } const save = host ? m.lend : { ...m.lend, up: { ...(m.lend || {}).up, [me]: Save.tiers(me) } };
@@ -221,7 +221,7 @@ export const act = (a, o) => say({ k: 't.a', n: game.n, a, ...o });
 // Runs (and sometimes drives) through the host's level.
 class Helper {
   constructor(g, W) {
-    this.g = g; const who = Save.who, p = new Person(who, Save.tiers(who).form), R = g.rule, s = g.run.state; local(p.root); G.scene.add(p.root); this.road = s && s.road; this.placed = false; this.out = 0; this.n = 0;
+    this.g = g; const who = Save.who, p = new Person(who, Save.look(who)), R = g.rule, s = g.run.state; local(p.root); G.scene.add(p.root); this.road = s && s.road; this.placed = false; this.out = 0; this.n = 0;
     const P = this.P = new Plumber({ who, person: p, mate: true, max: 120 + Save.power(who).a * 8, hp: 120 + Save.power(who).a * 8, U: Save.power(who), solids: this.road ? [{ x: 0, y: 0, z: 0, w: 500, d: 500, h: 1 }] : g.solids, floor: W ? W.floor : 0 });
     if (W && !this.road) for (const k of ['jump', 'grav', 'glide', 'air', 'auto', 'minPitch', 'camFloor', 'clip']) if (W[k] !== undefined) P[k] = W[k]; if (W) { P.dist = clamp(W.dist, 7, 11); P.pitch = Math.max(0.25, W.pitch); P.speed = Math.max(7, W.speed); P.jump = Math.max(9, P.jump); } if (P.minPitch < -0.1) P.minPitch = -0.1;
     P.keep = this.road ? this.road.foot : W && W.keep; if (R.box) P.keep = b => { b.x = clamp(b.x, R.box[0], R.box[1]); b.z = clamp(b.z, R.box[2], R.box[3]); };

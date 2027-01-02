@@ -155,7 +155,7 @@ function stepPops(dt) {
 /* ------------------------------ actors ------------------------------ */
 
 const U = Save.power('todd');
-const hero = new Person('todd', U.form), sonya = new Person('sonya', Save.tiers('sonya').form);
+const hero = new Person('todd', Save.look('todd')), sonya = new Person('sonya', Save.look('sonya'));
 scene.add(hero.root, sonya.root);
 sonya.root.position.set(PORCH.x, FLOOR, PORCH.z);
 

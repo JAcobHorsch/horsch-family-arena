@@ -41,7 +41,7 @@ const SET = {
     const mic = new Mold().rod(0, 0, 0, 0.03, 0.03, 0.3, '#2a2c36').ball(0, 0.18, 0, 0.07, '#c9ccd8').mesh(matWorld); mic.position.set(0, -0.3, 0.05); host.foreR.add(mic);
     const who = P ? P.players : [], top = Math.max(1, ...who.map(p => p.pts)), max = Math.max(1, ...who.map(p => p.pts));
     const stands = who.map((p, i) => {
-      const q = new Person(p.id, Save.tiers(p.id).form), lead = P.over && p.pts === max; q.pose(9, 0, { speed: 0, spikeT: -1, set: lead ? { ar: -2.8, al: -2.8, arz: -0.4, alz: 0.4 } : { ar: -0.2, al: -0.2, arz: -0.3, alz: 0.3 } }); const b = bake(q), h = 0.4 + (P.round ? p.pts / top * 2.2 : 0), x = (i - (who.length - 1) / 2) * 1.35 + 0.9;
+      const q = new Person(p.id, Save.look(p.id)), lead = P.over && p.pts === max; q.pose(9, 0, { speed: 0, spikeT: -1, set: lead ? { ar: -2.8, al: -2.8, arz: -0.4, alz: 0.4 } : { ar: -0.2, al: -0.2, arz: -0.3, alz: 0.3 } }); const b = bake(q), h = 0.4 + (P.round ? p.pts / top * 2.2 : 0), x = (i - (who.length - 1) / 2) * 1.35 + 0.9;
       const s = new Mold().box(0, 0.5, 0, 1.15, 1, 1.15, COLORS[p.id]).box(0, 1, 0, 1.25, 0.08, 1.25, '#fffaf0').mesh(matWorld); s.position.set(x, 0.1, -2.4); s.scale.y = 0.01; G.scene.add(s, b); b.position.set(x, 0.1, -2.4); return { b, s, h, lead, y: 0.01 };
     });
     return { idle(dt, t) {

@@ -51,36 +51,83 @@ Progress saves automatically in the browser (`localStorage`).
 
 ## 3D World
 
-`world/` is a separate 3D game: a drivable town, party night, a co-op level, a 17-character finale and 21 levels starring the 17 family members, each a different kind of
-game (Todd has two, Jacob has four). Open it from the title screen or at `/world/`. It has its own code and does not touch arena
+`world/` is a separate 3D game: a drivable town, party night, a co-op level, a 17-character finale and 68 missions: four for each of the 17 family members, each a different kind of
+game. Open it from the title screen or at `/world/`. It has its own code and does not touch arena
 saves. Stars (up to three per level) are kept in `localStorage['horsch-world']`.
 
 | Character | Level | Kind |
 |---|---|---|
-| Super Todd | Sugar Rush | Giant smash-up of a candy city |
+| Super Todd | Sugar Rush | Giant smash-up |
 | Super Todd | Todd's House | Open-world monster brawl (`house.html`) |
+| Super Todd | Midnight Snack | Stealth |
+| Super Todd | Grill Sergeant | Cooking rush |
 | Sonya | The Library in the Sky | Floating platform climb |
+| Sonya | Shush Hour | Rolling-ladder shooting gallery |
+| Sonya | The Pop-Up Book | Pop-up book platformer |
+| Sonya | Domino Effect | Race the chain reaction |
 | Jordan | Uncle Safari | First-person photo safari |
-| Jerod | Zero Percent Warp | Tower stacker |
-| Jacob | House Calls | Drive the HM truck to flooding houses, then hop out and plunge |
+| Jordan | Bigfoot After Dark | Flash-photo night hunt |
+| Jordan | Drone Zone | Drone flight course |
+| Jordan | Seven-Twenty | Aerial kick chain |
+| Jerod | Zero Percent Warp | Tower stacker into space |
+| Jerod | Wheel of Jerod | Falling-tile game show |
+| Jerod | Hot End | Inside the 3D printer |
+| Jerod | Battle of the Benchys | Sea battle |
+| Jacob | House Calls | Drive the HM truck |
 | Jacob | Down the Drain | 360-degree pipe surfing |
 | Jacob | The Sewer Kingdom | Sewer monster brawl |
-| Jacob | The Clog King | Giant boss fight, finished with the truck |
+| Jacob | The Clog King | Giant boss fight, with truck |
 | Samantha | The Great Coop Escape | Giant chicken herding |
+| Samantha | Fox Fortress | Giant slingshot demolition |
+| Samantha | Fly the Coop | Chick-trail flight |
+| Samantha | The Floor Is LEGO | Furniture balance run |
 | Cassandra | Orbital Brooks | Free-flying ingredient run |
-| Erika | Hard Mode | Obstacle course |
+| Cassandra | Lunch Rush | Catch and stack |
+| Cassandra | Meatball Mayhem | Tilt maze |
+| Cassandra | Gravy Train | Rapids in a bread boat |
+| Erika | Hard Mode | Obstacle course emergency |
+| Erika | The Longest Line | Crossing game |
+| Erika | Poncho Glide | Wingsuit canyon dive |
+| Erika | Slightly Firmer Swat | Rhythm swatting |
 | Levi | Full Send | Camaro stunt demolition |
+| Levi | Ramp It | Stunt jump |
+| Levi | Boulder Derby | Home-run derby with dinosaurs |
+| Levi | Full Send Derby | Demolition derby |
 | Ronathon | Not Buying a Minivan | Floating parking lot sumo |
+| Ronathon | Triple Alias | Disguise-swap run |
+| Ronathon | Ron Tron | Light-trail arena |
+| Ronathon | It Comes in Beige | Chase toward the camera |
 | Tim | Five-Alarm Street | Fire hose rescue |
+| Tim | Bucket Brigade | Firefighting helicopter |
+| Tim | Ladder 46 | Aerial ladder rescue |
+| Tim | Flashover | Smoke-crawl rescue |
 | Myah | Laundry Day | Roll-up-everything |
-| Isla | Crib Mobile Galaxy | Tiny planets with their own gravity |
+| Myah | Dust Bunny Busters | Vacuum ghost-catching |
+| Myah | Rise of the Mops | Floor-painting turf war |
+| Myah | Tumble Dry | Inside the dryer |
+| Isla | Crib Mobile Galaxy | Tiny-planet gravity adventure |
+| Isla | Baby Swole | Lift and throw |
+| Isla | Crib Break | Push-block puzzle escape |
+| Isla | Bath Time | Wave-riding boat |
 | Hayes | Mecha Hayes | Flying mech shooter |
+| Hayes | Dragon Rider | Rail flight shooter |
+| Hayes | Knight School | Timed sword duels |
+| Hayes | Cardboard Castle | Build-and-defend |
 | Addi | Avalanche | Downhill ice racer |
-| Brooks | Tornado Pinball | Pinball |
+| Addi | Frozen Falls | Ice-bridge climbing |
+| Addi | Penguin Sumo | Ice-bumping arena |
+| Addi | The Snowball War | Capture-the-flag snow battle |
+| Brooks | Tornado Pinball | Pinball, but you are the ball |
+| Brooks | Chomp | 3D maze muncher |
+| Brooks | Shark Week | Shark in the ball pit |
+| Brooks | Aisle Nine | Runaway shopping cart |
 | Dayne | Get to Kansas City | Truck-top highway run |
+| Dayne | Bounce House to Space | Trampoline height tricks |
+| Dayne | Pillow Fight Royale | Knock-off platform fight |
+| Dayne | Moving Day | 3D packing puzzle |
 
-- **Horschville** (`town.js`): opens first. Drive the HM truck to anyone's house to play their levels. Houses are boarded up until you earn a star there. 24 gold stars are hidden around town. `/world/#levels` opens the plain level list.
-- **Upgrades** (`shop.js`): stars buy five tiers each of the arena's four tracks, then the final form (`forms.js`). Spending never lowers a level's best stars. Kept in `localStorage['horsch-world-bank']`.
+- **Horschville** (`town.js`): opens first. Drive the HM truck to anyone's house to play their levels. Every house starts condemned and gets one step nicer for each of its owner's four missions: cleaned up, painted, landscaped, finished. 24 gold stars are hidden around town. `/world/#levels` opens the plain level list.
+- **Upgrades** (`shop.js`): stars buy five tiers each of the arena's four tracks, then the final form (`forms.js`). Every weapon and armor tier has its own 3D look (`outfit.js`), worn everywhere except in party night; `portrait.js` draws the shop's previews. Every weapon and armor tier has its own 3D look (`outfit.js`), worn everywhere except in party night; `portrait.js` draws the shop's previews. Spending never lowers a level's best stars. Kept in `localStorage['horsch-world-bank']`.
 - **Party night** (`party.js`): 2 to 8 players pass one device around for 60-second turns. Upgrades are switched off so turns are fair.
 - **Co-op Fire Run** (`station.js`, `levels/coop.js`, `net.js`): up to four phones. The fire station shows a QR code (`/world/?join=CODE`); two players share a truck and a third or fourth brings a second one. Also playable on one device with two controllers, a shared keyboard, or both halves of a touchscreen.
   - Phones find each other through PeerJS's free public server, then talk directly over WebRTC. Only the chosen character and game moves are sent. Each driver's phone moves its own truck, each hose player's phone aims, and the host phone runs the fires.

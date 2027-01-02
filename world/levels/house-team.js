@@ -42,7 +42,7 @@ export default {
         const nx = clamp(b.x, q.x - q.w / 2, q.x + q.w / 2), nz = clamp(b.z, q.z - q.d / 2, q.z + q.d / 2), x = b.x - nx, z = b.z - nz, d = Math.hypot(x, z); if (d >= r) continue; if (d > 1e-4) { b.x += x / d * (r - d); b.z += z / d * (r - d); } else { const e = [b.x - q.x + q.w / 2, q.x + q.w / 2 - b.x, b.z - q.z + q.d / 2, q.z + q.d / 2 - b.z], m = Math.min(...e); if (m === e[0]) b.x = q.x - q.w / 2 - r; else if (m === e[1]) b.x = q.x + q.w / 2 + r; else if (m === e[2]) b.z = q.z - q.d / 2 - r; else b.z = q.z + q.d / 2 + r; } }
     });
     P.place(0, 0, 21, Math.PI);
-    const sonya = G.person('sonya', Save.tiers('sonya').form); sonya.root.position.set(PORCH.x, FLOOR, PORCH.z); const say = k => { G.pop(SONYA[k], PORCH.x, FLOOR + 2.6, PORCH.z, 26, '#ffd24a', 3.5); };
+    const sonya = G.person('sonya'); sonya.root.position.set(PORCH.x, FLOOR, PORCH.z); const say = k => { G.pop(SONYA[k], PORCH.x, FLOOR + 2.6, PORCH.z, 26, '#ffd24a', 3.5); };
     const gold = G.inst(new Mold().add(new THREE.CylinderGeometry(0.27, 0.27, 0.08, 16), '#ffd24a', 0, 0, 0, { rx: Math.PI / 2 }), COINS.length), coins = COINS.map(([x, y, z]) => ({ x, y: y + 0.65, z, on: true })), arrow = new Mold().cone(0, 0, 0, 0.5, 1, '#ff5a3c', { rx: Math.PI }).mesh(matWorld); G.scene.add(arrow);
     let stage = 0, wait = 2, got = 0, kos = 0, down = 0, total = 0, cam = 0.35;
     const send = (spots, zone) => { for (const [x, z] of spots) crew.spawn('pet', x, z, { zone, y: zone === 'house' ? FLOOR : 0, base: zone === 'house' ? FLOOR : 0, range: 60 }); total = crew.left; };

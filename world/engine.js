@@ -301,8 +301,8 @@ export const G = {
   // the host telling friends' phones something only the level understands: their run.note(...) gets it
   note(...a) { if (tap) tap('note', a); },
   music, rand, pick,
-  // plain: true skips the final form even if it has been bought
-  person(id, plain) { const p = new Person(id, !plain && !referee && Save.tiers(id).form); G.scene.add(p.root); return p; },
+  // plain: true leaves off everything they have bought
+  person(id, plain) { const p = new Person(id, !plain && !referee && Save.look(id)); G.scene.add(p.root); return p; },
   // friends on other phones: what the host's level needs to know about each of them
   pals: [], walkers: [],
   up: NO_POWER, save: Save,
