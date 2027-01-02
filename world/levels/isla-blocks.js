@@ -16,7 +16,7 @@ const ROOMS = [
 const INK = { a: '#ff5a6a', b: '#3a8aff', e: '#ff8a2a', i: '#ff5a9a', k: '#5ac86a', l: '#3ab0e8', m: '#a86aff', p: '#ff7ab4', q: '#3ac8a8', s: '#8a6aff', u: '#ffb02a', x: '#e84a3a' };
 export default {
   id: 'isla', key: 'isla-blocks', title: 'Crib Break', kind: 'Push-block puzzle escape', music: 'title',
-  line: '"Isla go out now."',
+  line: '"Out! Out! Out!"',
   goal: 'Nap time is over. Push the alphabet blocks to build steps, bridges and words, and get out of the nursery. Four bottles are hidden on the way.',
   tip: 'Walk into a block to push it. Climb goes up one block. Undo takes a push back, Reset starts the room over.',
   keysTip: 'WASD to walk and push, Space to climb, J to undo, K to reset the room.',

@@ -22,7 +22,7 @@ const KIND = {
 const low = m => { m.ball = (x, y, z, r, c, o) => m.add(new THREE.SphereGeometry(r, 10, 7), c, x, y, z, o); return m; };
 export default {
   id: 'isla', key: 'isla-swole', title: 'Baby Swole', kind: 'Lift and throw', music: 'boss',
-  line: '"ISLA STRONG."',
+  line: '"So strong! So strong!"',
   goal: 'Toy invaders in the front yard! Pick things up and hurl them. Every invader makes Isla bigger, until she can lift ANYTHING.',
   tip: 'Lift grabs the thing with the yellow arrow, then throws it. Stomp knocks back everyone close. Bottles heal.',
   keysTip: 'WASD to move, drag to look, Space to lift and throw, J to stomp.',

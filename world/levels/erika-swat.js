@@ -6,7 +6,7 @@ import { G, clamp, damp, lerp, rand, seeded, TAU } from '../engine.js';
 const BEAT = 60 / 116, FLY = 4, KEYS = { a: ['KeyA', 'ArrowLeft', 'KeyF'], b: ['KeyD', 'ArrowRight', 'KeyJ'] };
 export default {
   id: 'erika', key: 'erika-swat', title: 'Slightly Firmer Swat', kind: 'Rhythm swatting', music: 'title', expr: 'determined',
-  line: '"Left. Right. Left. Ew."',
+  line: '"Left. Right. Left. Yuck."',
   goal: 'Swat every mosquito on the beat, just as it reaches the ring. Leave the glowing fireflies alone.',
   tip: 'Tap the left side or the right side of the screen when the circles meet. Two at once means both thumbs.',
   keysTip: 'A or left arrow swats left, D or right arrow swats right. Two at once means both.',
